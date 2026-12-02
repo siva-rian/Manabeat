@@ -65,6 +65,34 @@ jobs:
               const key=async name=>page.getByRole('group',{name:'数式入力キー',exact:true}).getByRole('button',{name,exact:true}).click();
               const assertVisible=async selector=>assert.equal(await page.locator(selector).isVisible(),true,selector);
               const noOverflow=async()=>assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2),true,'Horizontal overflow');
+              // Question creation must share while the tap is still active, even if copying is slow.
+              await page.getByRole('button',{name:'テストを作る',exact:true}).click();
+              await page.locator('#pdfs').setInputFiles({name:'test.pdf',mimeType:'application/pdf',buffer:Buffer.from('%PDF-1.4\n')});
+              await page.evaluate(()=>{
+                window.smokeShare=null;
+                window.smokeOriginalClipboard=Object.getOwnPropertyDescriptor(navigator,'clipboard');
+                Object.defineProperty(navigator,'clipboard',{configurable:true,value:{writeText:()=>new Promise(resolve=>{window.smokeReleaseCopy=resolve})}});
+              });
+              await page.locator('#externalGenerate').click();
+              await page.waitForFunction(()=>!!window.smokeShare);
+              assert.match((await page.evaluate(()=>window.smokeShare)).text,/平方根/);
+              await page.evaluate(()=>window.smokeReleaseCopy());
+              await page.getByText(/指示文はコピー済みです/).waitFor();
+              await page.evaluate(()=>Object.defineProperty(navigator,'canShare',{configurable:true,value:()=>{throw Error('unsupported')}}));
+              await page.locator('#externalGenerate').click();
+              await page.getByRole('link',{name:'ChatGPTを開く',exact:true}).waitFor();
+              await page.locator('#provider').selectOption('gemini');
+              await page.locator('#externalGenerate').click();
+              await page.getByRole('link',{name:'Geminiを開く',exact:true}).waitFor();
+              await page.evaluate(()=>{
+                if(window.smokeOriginalClipboard)Object.defineProperty(navigator,'clipboard',window.smokeOriginalClipboard);
+                else delete navigator.clipboard;
+                Object.defineProperty(navigator,'canShare',{configurable:true,value:()=>true});
+                window.smokeShare=null;
+                clearPendingFile();
+              });
+              await noOverflow();
+              console.log(device+': question creation, delayed clipboard and AI fallback PASS');
               await startOne(math);
               assert.equal(await page.locator('#q .math-fraction').count(),2);
               await key('5');await key('分数の区切り');await key('4');
