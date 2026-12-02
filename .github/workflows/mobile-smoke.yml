@@ -405,7 +405,11 @@ jobs:
               await page.locator('#questionJson').setInputFiles({name:'preview.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify([{q:'水の化学式は？',a:'H2O',subject:'理科',mode:'written'}]))});
               await page.getByText('取り込む問題：1問',{exact:true}).waitFor();
               assert.equal(await page.evaluate(()=>state.history.length),beforeImport);
-              await page.getByText('コピー・貼り付けで取り込む',{exact:true}).click();
+              assert.equal(await page.locator('#source').isVisible(),true);
+              assert.equal(await page.locator('#pasteResult').isVisible(),true);
+              assert.equal(await page.locator('#chooseJson').isVisible(),true);
+              assert.equal(await page.locator('#importPanel details').count(),0);
+              assert.equal(await page.evaluate(()=>document.querySelector('#source').compareDocumentPosition(document.querySelector('#chooseJson'))&Node.DOCUMENT_POSITION_FOLLOWING),4);
               await page.evaluate(()=>Object.defineProperty(navigator,'clipboard',{configurable:true,value:{readText:async()=>JSON.stringify([{q:'酸素の化学式は？',a:'O2',subject:'理科',mode:'written'}])}}));
               await page.locator('#pasteResult').click();
               await page.locator('#filePreview').getByText('酸素の化学式は？ → O2',{exact:true}).waitFor();
@@ -530,7 +534,7 @@ jobs:
                 await offlinePage.addInitScript(seed=>{if(!localStorage.getItem('manabeat')){localStorage.setItem('manabeat',JSON.stringify(seed));localStorage.setItem('manabeatSharingLogin','T'.repeat(43))}},seed);
                 await offlinePage.goto(origin);
                 await offlinePage.waitForFunction(()=>!!navigator.serviceWorker.controller);
-                const cached=await offlinePage.evaluate(async()=>{const cache=await caches.open('manabeat-offline-v7');return !!await cache.match(new URL('style.css?v=85',location.href).href)&&!!await cache.match(new URL('quiz.js?v=88',location.href).href)&&!!await cache.match(new URL('analysis.js?v=88',location.href).href)&&!!await cache.match(new URL('storage.js?v=89',location.href).href)&&!!await cache.match(new URL('sharing.js?v=90',location.href).href)&&!!await cache.match(new URL('app.js?v=90',location.href).href)&&!!await cache.match(new URL('index.html',location.href).href)});
+                const cached=await offlinePage.evaluate(async()=>{const cache=await caches.open('manabeat-offline-v8');return !!await cache.match(new URL('style.css?v=85',location.href).href)&&!!await cache.match(new URL('quiz.js?v=88',location.href).href)&&!!await cache.match(new URL('analysis.js?v=88',location.href).href)&&!!await cache.match(new URL('storage.js?v=89',location.href).href)&&!!await cache.match(new URL('sharing.js?v=90',location.href).href)&&!!await cache.match(new URL('app.js?v=91',location.href).href)&&!!await cache.match(new URL('index.html',location.href).href)});
                 assert.equal(cached,true);
                 const before=await offlinePage.locator('.home-actions button').first().evaluate(e=>getComputedStyle(e).backgroundColor);
                 await offlineContext.setOffline(true);

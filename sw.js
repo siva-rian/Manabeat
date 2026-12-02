@@ -1,14 +1,14 @@
-const CACHE='manabeat-offline-v7';
+const CACHE='manabeat-offline-v8';
 const ROOT=new URL('./',self.location.href).href;
 const PAGE=new URL('index.html',ROOT).href;
 const STYLE=new URL('style.css?v=85',ROOT).href;
-const SCRIPT=new URL('app.js?v=90',ROOT).href;
+const SCRIPT=new URL('app.js?v=91',ROOT).href;
 const QUIZ=new URL('quiz.js?v=88',ROOT).href;
 const ANALYSIS=new URL('analysis.js?v=88',ROOT).href;
 const STORAGE=new URL('storage.js?v=89',ROOT).href;
 const SHARING=new URL('sharing.js?v=90',ROOT).href;
 const ASSETS=[STYLE,QUIZ,ANALYSIS,STORAGE,SHARING,SCRIPT];
-const MARKERS=['href="./style.css?v=85"','src="./quiz.js?v=88"','src="./analysis.js?v=88"','src="./storage.js?v=89"','src="./sharing.js?v=90"','src="./app.js?v=90"'];
+const MARKERS=['href="./style.css?v=85"','src="./quiz.js?v=88"','src="./analysis.js?v=88"','src="./storage.js?v=89"','src="./sharing.js?v=90"','src="./app.js?v=91"'];
 const completePage=async response=>{const html=await response.clone().text();return MARKERS.every(marker=>html.includes(marker))};
 self.addEventListener('install',event=>event.waitUntil((async()=>{
   const [page,...assets]=await Promise.all([PAGE,...ASSETS].map(url=>fetch(new Request(url,{cache:'reload'}))));
