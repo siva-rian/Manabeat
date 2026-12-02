@@ -3,6 +3,8 @@ on:
   push:
     paths:
       - index.html
+      - style.css
+      - sw.js
       - .github/workflows/frontend-check.yml
   workflow_dispatch:
 permissions:
@@ -33,6 +35,10 @@ jobs:
             execFileSync(process.execPath,['--check',path],{stdio:'inherit'});
           }
           JS
+      - name: Check service worker syntax and stylesheet link
+        run: |
+          node --check sw.js
+          node -e "const fs=require('node:fs');const html=fs.readFileSync('index.html','utf8');if(!html.includes('href=\"./style.css?v=85\"')||!fs.statSync('style.css').size)process.exit(1)"
       - name: Check subject-specific answer grading
         run: |
           node --input-type=module <<'JS'
