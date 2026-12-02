@@ -105,6 +105,16 @@ jobs:
               console.log(device+': deferred recommendations and unchanged saves PASS');
               // Question creation must share while the tap is still active, even if copying is slow.
               await page.getByRole('button',{name:'テストを作る',exact:true}).click();
+              assert.equal(await page.locator('#photo').innerText(),'写真');
+              const tinyImage=await page.evaluate(()=>{const c=document.createElement('canvas');c.width=32;c.height=32;c.getContext('2d').fillRect(0,0,32,32);return c.toDataURL('image/png').split(',')[1]});
+              const photoBatch=Array.from({length:12},(_,i)=>({name:'material-test-'+i+'.png',mimeType:'image/png',buffer:Buffer.from(tinyImage,'base64')}));
+              await page.locator('#images').setInputFiles(photoBatch);
+              await page.waitForFunction(()=>materials.length===12&&materials.every(m=>m.prepared&&!m.prepareFailed));
+              assert.equal(await page.locator('#count').innerText(),'12件の教材');
+              assert.equal(await page.locator('#list>div').count(),12);
+              await noOverflow();
+              await page.evaluate(()=>{for(const m of materials)if(m.url)URL.revokeObjectURL(m.url);materials.length=0;material()});
+              console.log(device+': 12-photo selection and preparation PASS');
               await page.locator('#pdfs').setInputFiles({name:'test.pdf',mimeType:'application/pdf',buffer:Buffer.from('%PDF-1.4\n')});
               await page.evaluate(()=>{
                 window.smokeShare=null;
@@ -546,7 +556,7 @@ jobs:
                 await offlinePage.addInitScript(seed=>{if(!localStorage.getItem('manabeat')){localStorage.setItem('manabeat',JSON.stringify(seed));localStorage.setItem('manabeatSharingLogin','T'.repeat(43))}},seed);
                 await offlinePage.goto(origin);
                 await offlinePage.waitForFunction(()=>!!navigator.serviceWorker.controller);
-                const cached=await offlinePage.evaluate(async()=>{const cache=await caches.open('manabeat-offline-v9');return !!await cache.match(new URL('style.css?v=85',location.href).href)&&!!await cache.match(new URL('quiz.js?v=88',location.href).href)&&!!await cache.match(new URL('analysis.js?v=88',location.href).href)&&!!await cache.match(new URL('storage.js?v=89',location.href).href)&&!!await cache.match(new URL('sharing.js?v=90',location.href).href)&&!!await cache.match(new URL('app.js?v=92',location.href).href)&&!!await cache.match(new URL('index.html',location.href).href)});
+                const cached=await offlinePage.evaluate(async()=>{const cache=await caches.open('manabeat-offline-v10');return !!await cache.match(new URL('style.css?v=85',location.href).href)&&!!await cache.match(new URL('quiz.js?v=88',location.href).href)&&!!await cache.match(new URL('analysis.js?v=88',location.href).href)&&!!await cache.match(new URL('storage.js?v=89',location.href).href)&&!!await cache.match(new URL('sharing.js?v=90',location.href).href)&&!!await cache.match(new URL('app.js?v=93',location.href).href)&&!!await cache.match(new URL('index.html',location.href).href)});
                 assert.equal(cached,true);
                 const before=await offlinePage.locator('.home-actions button').first().evaluate(e=>getComputedStyle(e).backgroundColor);
                 await offlineContext.setOffline(true);
