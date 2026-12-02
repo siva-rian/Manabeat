@@ -35,9 +35,10 @@ jobs:
           import {createServer} from 'node:http';
           import {readFileSync} from 'node:fs';
           const html=readFileSync('index.html'),sw=readFileSync('sw.js'),css=readFileSync('style.css'),appJs=readFileSync('app.js'),quizJs=readFileSync('quiz.js'),analysisJs=readFileSync('analysis.js'),storageJs=readFileSync('storage.js'),sharingJs=readFileSync('sharing.js');
+          let failPage=false;
           const server=createServer((req,res)=>{
             const path=new URL(req.url,'http://localhost').pathname;
-            if(path==='/'||path==='/index.html'){res.setHeader('Content-Type','text/html; charset=utf-8');res.end(html)}
+            if(path==='/'||path==='/index.html'){if(failPage){res.statusCode=503;res.end('temporary failure');return}res.setHeader('Content-Type','text/html; charset=utf-8');res.end(html)}
             else if(path==='/sw.js'){res.setHeader('Content-Type','application/javascript');res.end(sw)}
             else if(path==='/style.css'){res.setHeader('Content-Type','text/css; charset=utf-8');res.end(css)}
             else if(path==='/app.js'){res.setHeader('Content-Type','application/javascript; charset=utf-8');res.end(appJs)}
@@ -130,8 +131,15 @@ jobs:
               assert.equal(await page.locator('#photo').innerText(),'写真');
               const tinyImage=await page.evaluate(()=>{const c=document.createElement('canvas');c.width=32;c.height=32;c.getContext('2d').fillRect(0,0,32,32);return c.toDataURL('image/png').split(',')[1]});
               const photoBatch=Array.from({length:12},(_,i)=>({name:'material-test-'+i+'.png',mimeType:'image/png',buffer:Buffer.from(tinyImage,'base64')}));
+              await page.evaluate(()=>{window.originalPreparePhoto=preparePhoto;window.photoPreparationCalls=0;window.releasePhotoPreparation=null;preparePhoto=async file=>{window.photoPreparationCalls++;if(window.photoPreparationCalls===1)await new Promise(resolve=>window.releasePhotoPreparation=resolve);return window.originalPreparePhoto(file)}});
               await page.locator('#images').setInputFiles(photoBatch);
+              await page.waitForFunction(()=>!!window.releasePhotoPreparation);
+              await page.evaluate(()=>{home();material()});
+              assert.equal(await page.evaluate(()=>window.photoPreparationCalls),1);
+              await page.evaluate(()=>window.releasePhotoPreparation());
               await page.waitForFunction(()=>materials.length===12&&materials.every(m=>m.prepared&&!m.prepareFailed));
+              assert.equal(await page.evaluate(()=>window.photoPreparationCalls),12);
+              await page.evaluate(()=>{preparePhoto=window.originalPreparePhoto});
               assert.equal(await page.locator('#count').innerText(),'12件の教材');
               assert.equal(await page.locator('#list>div').count(),12);
               await noOverflow();
@@ -578,9 +586,15 @@ jobs:
                 await offlinePage.addInitScript(seed=>{if(!localStorage.getItem('manabeat')){localStorage.setItem('manabeat',JSON.stringify(seed));localStorage.setItem('manabeatSharingLogin','T'.repeat(43))}},seed);
                 await offlinePage.goto(origin);
                 await offlinePage.waitForFunction(()=>!!navigator.serviceWorker.controller);
-                const cached=await offlinePage.evaluate(async()=>{const cache=await caches.open('manabeat-offline-v11');return !!await cache.match(new URL('style.css?v=94',location.href).href)&&!!await cache.match(new URL('quiz.js?v=88',location.href).href)&&!!await cache.match(new URL('analysis.js?v=88',location.href).href)&&!!await cache.match(new URL('storage.js?v=89',location.href).href)&&!!await cache.match(new URL('sharing.js?v=90',location.href).href)&&!!await cache.match(new URL('app.js?v=94',location.href).href)&&!!await cache.match(new URL('index.html',location.href).href)});
+                const cached=await offlinePage.evaluate(async()=>{const cache=await caches.open('manabeat-offline-v12');return !!await cache.match(new URL('style.css?v=94',location.href).href)&&!!await cache.match(new URL('quiz.js?v=88',location.href).href)&&!!await cache.match(new URL('analysis.js?v=88',location.href).href)&&!!await cache.match(new URL('storage.js?v=89',location.href).href)&&!!await cache.match(new URL('sharing.js?v=90',location.href).href)&&!!await cache.match(new URL('app.js?v=95',location.href).href)&&!!await cache.match(new URL('index.html',location.href).href)});
                 assert.equal(cached,true);
                 const before=await offlinePage.locator('.home-actions button').first().evaluate(e=>getComputedStyle(e).backgroundColor);
+                failPage=true;
+                try{
+                  await offlinePage.reload();
+                  await offlinePage.getByRole('button',{name:'テストを作る',exact:true}).waitFor();
+                  assert.equal(await offlinePage.locator('.home-actions button').first().evaluate(e=>getComputedStyle(e).backgroundColor),before);
+                }finally{failPage=false}
                 await offlineContext.setOffline(true);
                 await offlinePage.reload();
                 await offlinePage.getByRole('button',{name:'テストを作る',exact:true}).waitFor();
