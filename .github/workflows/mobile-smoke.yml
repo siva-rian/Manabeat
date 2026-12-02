@@ -271,6 +271,27 @@ jobs:
               await page.locator('.session-unit-results').getByText('1/1問正解',{exact:true}).waitFor();
               assert.equal(await page.locator('.session-unit-results button').count(),0);
               await noOverflow();
+              const progressData=await page.evaluate(()=>{
+                const now=new Date(2026,11,2,12).getTime();
+                const week=localWeekSummary({'2026-11-25':{attempts:10,hits:10},'2026-11-26':{attempts:2,hits:1},'2026-12-02':{attempts:3,hits:3},'2026-12-03':{attempts:5,hits:5}},now);
+                const summary=homeLearningSummary(state);
+                return {week,previouslyMissed:summary.previouslyMissed,recovered:summary.recovered};
+              });
+              assert.equal(progressData.week.days.length,7);
+              assert.equal(progressData.week.days[0].key,'2026-11-26');
+              assert.equal(progressData.week.attempts,5);
+              assert.equal(progressData.week.hits,4);
+              assert.equal(progressData.week.days[1].attempts,0);
+              assert.equal(progressData.previouslyMissed,1);
+              assert.equal(progressData.recovered,1);
+              await page.evaluate(()=>home());
+              const reflection=page.locator('.learning-progress-detail');
+              await reflection.locator('summary').click();
+              await reflection.getByText('以前間違えた問題：直近で正解 1 / 1問',{exact:true}).waitFor();
+              await reflection.getByText('直近7日間の正答率',{exact:true}).waitFor();
+              assert.equal(await reflection.locator('.home-learning-row').count(),7);
+              await noOverflow();
+              console.log(device+': weekly reflection and recovery progress PASS');
               console.log(device+': unit-specific review and session result breakdown PASS');
               console.log(device+': local analysis, deduplication, AI handoff and recommended review PASS');
               assert.deepEqual(errors,[]);
