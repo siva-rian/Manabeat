@@ -43,3 +43,12 @@ summary{line-height:1.5}
 .test-picker .test-tile:after{color:var(--brand)}
 .app-nav{background:var(--bg);border-color:var(--line)}
 @media(max-width:360px){section,.home-learning-card{padding:12px}.home-heading{font-size:19px!important}.home-feature-grid button{font-size:13px;gap:6px}.home-feature-grid button svg.ui-icon{width:24px;height:24px}.home-learning-row{font-size:13px;gap:5px;grid-template-columns:4em minmax(0,1fr) auto}.home-learning-row small{font-size:12px}.quiz-question{padding:16px 12px}}
+
+/* RC94: current, compact tutorial preview. */
+.tutorial-stage .tutorial-phone{gap:8px;padding:14px;min-height:190px;justify-content:center}
+.tutorial-stage .tutorial-phone h3{margin:0;font-size:18px}
+.tutorial-stage .tutorial-demo-line{border:1px solid var(--line);background:var(--bg);border-radius:8px;padding:8px 10px;font-size:13px;line-height:1.45;color:var(--ink)}
+.tutorial-stage .tutorial-action{margin:2px 0;padding:12px 10px;font-size:15px;line-height:1.5}
+.tutorial-stage .tutorial-caption{min-height:0;padding:12px 14px;font-size:15px;line-height:1.65}
+.tutorial-paused .tutorial-tap,.tutorial-paused .tutorial-ripple{display:none}
+.tutorial-counter{display:block;margin-bottom:8px;font-variant-numeric:tabular-nums}
