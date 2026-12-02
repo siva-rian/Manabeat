@@ -420,6 +420,61 @@ jobs:
               assert.equal(await page.evaluate(()=>validResume(state.resume)),true);
               await page.evaluate(()=>{window.confirm=window.originalConfirm;delete state.resume;save();home()});
               console.log(device+': import previews, invalid clipboard protection and cancelled registration PASS');
+              // Final integration checks: no requests reach the real sharing server.
+              const beforeSharing=await page.evaluate(()=>({consent:state.adminNicknameConsent,enabled:state.comparisonEnabled,nickname:state.nickname}));
+              await page.evaluate(()=>{
+                window.finalFetch=window.fetch;window.finalRequests=[];
+                window.fetch=async(url,init={})=>{
+                  if(!String(url).startsWith('https://manabeat.kuro0684.workers.dev/sharing/'))return window.finalFetch(url,init);
+                  const path=String(url).split('/sharing/')[1],headers=new Headers(init.headers);
+                  window.finalRequests.push({path,method:init.method,profile:headers.get('X-Manabeat-Nickname'),authenticated:headers.get('Authorization')==='Bearer '+savedSharingToken(),credentials:init.credentials});
+                  const reply=(data,status=200)=>new Response(JSON.stringify(data),{status,headers:{'Content-Type':'application/json'}});
+                  if(path==='tests')return reply({tests:[]});
+                  return reply({code:'UNAVAILABLE'},503);
+                };
+                state.nickname='検証用';
+                state.adminNicknameConsent=false;
+                state.comparisonEnabled=true;
+                sharingScreen();
+              });
+              await page.getByText('接続済み',{exact:true}).waitFor();
+              assert.equal(await page.locator('.sharing-slots>div').count(),3);
+              assert.equal(await page.evaluate(()=>window.finalRequests.at(-1).profile),'v1:');
+              assert.equal(await page.evaluate(()=>window.finalRequests.at(-1).authenticated),true);
+              assert.equal(await page.evaluate(()=>window.finalRequests.at(-1).credentials),'omit');
+              await page.evaluate(()=>{state.adminNicknameConsent=true;rankingScreen()});
+              await page.getByText('共有テストはまだありません。',{exact:true}).waitFor();
+              assert.equal(await page.evaluate(()=>window.finalRequests.at(-1).profile),'v1:'+encodeURIComponent('検証用'));
+              const requests=await page.evaluate(()=>window.finalRequests.length);
+              await page.evaluate(()=>{state.comparisonEnabled=false;rankingScreen()});
+              await page.getByRole('button',{name:'参加設定を開く',exact:true}).waitFor();
+              assert.equal(await page.evaluate(()=>window.finalRequests.length),requests);
+              await page.evaluate(old=>{
+                window.fetch=window.finalFetch;
+                state.comparisonEnabled=old.enabled;state.nickname=old.nickname;
+                if(typeof old.consent==='boolean')state.adminNicknameConsent=old.consent;else delete state.adminNicknameConsent;
+                save();home();
+              },beforeSharing);
+              console.log(device+': simulated sharing connection, consent and ranking opt-out PASS');
+              // A valid existing backup must be previewed without altering current learning data.
+              await page.evaluate(()=>backupScreen());
+              const beforeBackup=await page.evaluate(()=>localStorage.getItem('manabeat'));
+              const backup=await page.evaluate(()=>JSON.stringify({format:'ManaBeat-backup',version:1,data:backupState(state)}));
+              await page.locator('main input[type=file]').setInputFiles({name:'final-check.json',mimeType:'application/json',buffer:Buffer.from(backup)});
+              await page.getByText('内容を確認して復元してください。',{exact:true}).waitFor();
+              assert.equal(await page.evaluate(()=>localStorage.getItem('manabeat')),beforeBackup);
+              await page.evaluate(()=>{window.finalConfirm=window.confirm;window.confirm=()=>false});
+              await page.getByRole('button',{name:'このデータで復元',exact:true}).click();
+              assert.equal(await page.evaluate(()=>localStorage.getItem('manabeat')),beforeBackup);
+              await page.evaluate(()=>{window.confirm=window.finalConfirm});
+              await page.getByRole('button',{name:'このデータで復元',exact:true}).click();
+              await page.getByText('復元しました。スコア比較はOFFに戻しました。',{exact:true}).waitFor();
+              assert.equal(await page.evaluate(()=>state.total),JSON.parse(beforeBackup).total);
+              assert.equal(await page.evaluate(()=>state.history.length),JSON.parse(beforeBackup).history.length);
+              assert.equal(await page.evaluate(()=>state.comparisonEnabled),false);
+              assert.equal(await page.evaluate(()=>state.adminNicknameConsent),false);
+              await page.evaluate(()=>home());
+              console.log(device+': backup preview, cancel and restore PASS');
               // A stale tab must not overwrite a newer save, and invalid storage must remain intact.
               const protectedSave=await page.evaluate(()=>{
                 const original=localStorage.getItem('manabeat');
