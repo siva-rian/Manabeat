@@ -231,6 +231,7 @@ jobs:
               await local.getByRole('heading',{name:'あなたの学習分析'}).waitFor();
               await local.getByText(/記録少なめ/).waitFor();
               await noOverflow();
+              await local.locator('.home-ai-tools summary').click();
               await local.getByRole('button',{name:'AIでさらに詳しく分析',exact:true}).click();
               assert.match(await page.locator('#analysisPrompt').inputValue(),/化学式/);
               assert.equal(await page.locator('.ai-prompt-preview').evaluate(e=>e.open),false);
@@ -248,6 +249,7 @@ jobs:
               await page.evaluate(()=>home());
               await page.locator('.saved-ai-advice summary').click();
               assert.equal(await page.locator('.ai-advice-text').innerText(),'化学式を復習しましょう。');
+              await page.locator('.home-learning-card .home-ai-tools summary').click();
               await page.locator('.home-learning-card').getByRole('button',{name:'AIで苦手克服テストを作成',exact:true}).click();
               await page.getByRole('heading',{name:'AI苦手克服テスト',exact:true}).waitFor();
               await page.evaluate(()=>home());
@@ -314,6 +316,19 @@ jobs:
               assert.equal(classificationCheck.exported.questions[1].subject,'数学');
               assert.equal(classificationCheck.conflict.subject,undefined);
               assert.equal(classificationCheck.conflict.unit,undefined);
+              await page.evaluate(()=>home());
+              const candidate=await page.evaluate(()=>state.history.find(e=>!state.favorites.some(f=>f.id===e.id))?.title);
+              if(candidate){
+                await page.getByLabel(candidate+'の管理',{exact:true}).click();
+                await page.getByRole('button',{name:candidate+'をお気に入り登録',exact:true}).click();
+                assert.equal(await page.evaluate(title=>state.favorites.some(e=>e.title===title),candidate),true);
+                await page.getByLabel(candidate+'の管理',{exact:true}).click();
+                await page.getByRole('button',{name:candidate+'のお気に入り解除',exact:true}).click();
+                assert.equal(await page.evaluate(title=>state.favorites.some(e=>e.title===title),candidate),false);
+              }
+              assert.equal(await page.locator('.home-learning-card .home-ai-tools').evaluate(e=>e.open),false);
+              assert.equal(await page.getByRole('button',{name:'学習記録を詳しく見る',exact:true}).count(),0);
+              await noOverflow();
               console.log(device+': mixed-subject classification, fallback, exports and deduplication PASS');
               console.log(device+': weekly reflection and recovery progress PASS');
               console.log(device+': unit-specific review and session result breakdown PASS');
