@@ -6,6 +6,7 @@ on:
       - style.css
       - app.js
       - quiz.js
+      - analysis.js
       - sw.js
       - .github/workflows/frontend-check.yml
   workflow_dispatch:
@@ -24,19 +25,23 @@ jobs:
         run: |
           node --check app.js
           node --check quiz.js
+          node --check analysis.js
           node --check sw.js
           node --input-type=module <<'JS'
           import assert from 'node:assert/strict';
           import {readFileSync,statSync} from 'node:fs';
           const html=readFileSync('index.html','utf8');
           assert(html.includes('href="./style.css?v=85"'));
-          assert(html.includes('src="./app.js?v=87"'));
-          assert(html.includes('src="./quiz.js?v=87"'));
-          assert(html.indexOf('src="./quiz.js?v=87"')<html.indexOf('src="./app.js?v=87"'));
+          assert(html.includes('src="./app.js?v=88"'));
+          assert(html.includes('src="./quiz.js?v=88"'));
+          assert(html.includes('src="./analysis.js?v=88"'));
+          assert(html.indexOf('src="./quiz.js?v=88"')<html.indexOf('src="./analysis.js?v=88"'));
+          assert(html.indexOf('src="./analysis.js?v=88"')<html.indexOf('src="./app.js?v=88"'));
           assert(statSync('style.css').size>0);
           assert(statSync('app.js').size>0);
           assert(statSync('quiz.js').size>0);
-          assert.equal([...html.matchAll(/<script\b[^>]*>/gi)].length,2);
+          assert(statSync('analysis.js').size>0);
+          assert.equal([...html.matchAll(/<script\b[^>]*>/gi)].length,3);
           JS
       - name: Check subject-specific answer grading
         run: |
@@ -68,4 +73,33 @@ jobs:
           assert.equal(picked.length,20);
           assert.equal(new Set(picked.map(q=>q.q)).size,20);
           assert.equal(context.reviewQuestions([list[0],list[0],list[1]]).length,2);
+          JS
+      - name: Check learning analysis calculations
+        run: |
+          node --input-type=module <<'JS'
+          import {readFileSync} from 'node:fs';
+          import {runInNewContext} from 'node:vm';
+          import assert from 'node:assert/strict';
+          const c={};
+          runInNewContext(readFileSync('quiz.js','utf8')+'\n'+readFileSync('analysis.js','utf8'),c);
+          const now=new Date('2026-12-03T12:00:00').getTime(),last=new Date(now).toISOString();
+          const a={q:'水の化学式',a:'H2O',mode:'written'},b={q:'1+1',a:'2',subject:'数学',unit:'計算',mode:'written'};
+          const entry={id:'1',subject:'理科',unit:'化学式',questions:[a,b]};
+          const key=q=>JSON.stringify([q.q,q.a]);
+          const stats={[key(a)]:{q:a.q,a:a.a,attempts:2,hits:0,misses:2,last,lastCorrect:false},[key(b)]:{q:b.q,a:b.a,attempts:3,hits:3,misses:0,last,lastCorrect:true,streak:3}};
+          const state={history:[entry],favorites:[entry],wrong:[a],stats};
+          const summary=c.homeLearningSummary(state,now);
+          assert.equal(summary.answered,2);
+          assert.equal(summary.attempts,5);
+          assert.equal(summary.priorities[0].label,'理科 ／ 化学式');
+          assert.equal(summary.review[0].q,a.q);
+          assert.equal(c.subjectTotals([entry,entry],stats)['数学'].hits,3);
+          assert.equal(c.masterySummary([a,b,a],stats,now).percent,50);
+          assert.equal(c.sessionUnitResults(c.entryQuestions(entry),[a])[0].hits,0);
+          assert.equal(c.questionMeta({...a,subject:'理科'}).subject,'理科');
+          const day=new Date(now).toLocaleDateString('sv-SE');
+          const week=c.localWeekSummary({[day]:{attempts:5,hits:3}},now);
+          assert.equal(week.days.length,7);
+          assert.equal(week.attempts,5);
+          assert.equal(week.hits,3);
           JS
