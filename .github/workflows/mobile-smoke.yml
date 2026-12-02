@@ -157,6 +157,36 @@ jobs:
               await page.getByRole('button',{name:'採点する',exact:true}).click();
               assert.match(await page.locator('.score-ring').innerText(),/100%/);
               await noOverflow();
+              // Export directly from the home management menu, without visiting history.
+              await page.evaluate(q=>{
+                state.history=[{id:'export-smoke',title:'出力テスト',created:new Date().toISOString(),subject:'英語',questions:[q]}];
+                save();home();
+              },english);
+              await page.getByLabel('出力テストの管理',{exact:true}).click();
+              await page.getByRole('button',{name:'出力テストを出力',exact:true}).click();
+              await page.getByRole('heading',{name:'テストを出力',exact:true}).waitFor();
+              assert.equal(await page.locator('.test-output-preview').evaluate(e=>e.open),false);
+              await page.evaluate(()=>{
+                window.smokeCopy=null;
+                Object.defineProperty(navigator,'clipboard',{configurable:true,value:{writeText:async text=>{window.smokeCopy=text}}});
+                window.smokeDownload=null;
+                HTMLAnchorElement.prototype.click=function(){window.smokeDownload={name:this.download,url:this.href}};
+                window.smokeShare=null;
+              });
+              await page.getByRole('button',{name:'ファイル保存（JSON）',exact:true}).click();
+              const saved=await page.evaluate(()=>window.smokeDownload);
+              assert.equal(saved.name,'出力テスト.json');
+              assert.ok(saved.url.startsWith('blob:'));
+              await page.getByRole('button',{name:'共有データをコピー',exact:true}).click();
+              const copied=JSON.parse(await page.evaluate(()=>window.smokeCopy));
+              assert.equal(copied.format,'ManaBeat-test');
+              assert.equal(copied.questions[0].a,'apple');
+              assert.equal(Object.hasOwn(copied,'stats'),false);
+              await page.getByRole('button',{name:'共有する',exact:true}).click();
+              await page.waitForFunction(()=>!!window.smokeShare);
+              assert.equal((await page.evaluate(()=>window.smokeShare)).files[0].name,'出力テスト.json');
+              await noOverflow();
+              console.log(device+': direct export, simulated download, copy and share PASS');
               assert.deepEqual(errors,[]);
               console.log(device+': English regression, mock exam, no page errors PASS');
               await context.close();
