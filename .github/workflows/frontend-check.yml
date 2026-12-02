@@ -8,6 +8,7 @@ on:
       - quiz.js
       - analysis.js
       - storage.js
+      - sharing.js
       - sw.js
       - .github/workflows/frontend-check.yml
   workflow_dispatch:
@@ -28,25 +29,29 @@ jobs:
           node --check quiz.js
           node --check analysis.js
           node --check storage.js
+          node --check sharing.js
           node --check sw.js
           node --input-type=module <<'JS'
           import assert from 'node:assert/strict';
           import {readFileSync,statSync} from 'node:fs';
           const html=readFileSync('index.html','utf8');
           assert(html.includes('href="./style.css?v=85"'));
-          assert(html.includes('src="./app.js?v=89"'));
+          assert(html.includes('src="./app.js?v=90"'));
           assert(html.includes('src="./quiz.js?v=88"'));
           assert(html.includes('src="./analysis.js?v=88"'));
           assert(html.indexOf('src="./quiz.js?v=88"')<html.indexOf('src="./analysis.js?v=88"'));
           assert(html.includes('src="./storage.js?v=89"'));
           assert(html.indexOf('src="./analysis.js?v=88"')<html.indexOf('src="./storage.js?v=89"'));
-          assert(html.indexOf('src="./storage.js?v=89"')<html.indexOf('src="./app.js?v=89"'));
+          assert(html.includes('src="./sharing.js?v=90"'));
+          assert(html.indexOf('src="./storage.js?v=89"')<html.indexOf('src="./sharing.js?v=90"'));
+          assert(html.indexOf('src="./sharing.js?v=90"')<html.indexOf('src="./app.js?v=90"'));
           assert(statSync('style.css').size>0);
           assert(statSync('app.js').size>0);
           assert(statSync('quiz.js').size>0);
           assert(statSync('analysis.js').size>0);
           assert(statSync('storage.js').size>0);
-          assert.equal([...html.matchAll(/<script\b[^>]*>/gi)].length,4);
+          assert(statSync('sharing.js').size>0);
+          assert.equal([...html.matchAll(/<script\b[^>]*>/gi)].length,5);
           JS
       - name: Check subject-specific answer grading
         run: |
@@ -146,4 +151,30 @@ jobs:
             assert.equal(bad.value(),raw);
             assert.equal(bad.writes(),0);
           }
+          JS
+      - name: Check sharing format and ranking guards
+        run: |
+          node --input-type=module <<'JS'
+          import {readFileSync} from 'node:fs';
+          import {createContext,runInContext} from 'node:vm';
+          import assert from 'node:assert/strict';
+          const c=createContext({window:{addEventListener(){}},localStorage:{getItem:()=>null},state:{comparisonEnabled:true},comparison:{hash:'a'.repeat(64)},qs:[{q:'問題',a:'答え'}],score:1});
+          runInContext(['quiz.js','analysis.js','sharing.js'].map(f=>readFileSync(f,'utf8')).join('\n'),c);
+          const entry={title:'確認用',subject:'理科',unit:'化学式',questions:[{q:'水の化学式',a:'H2O',mode:'written'},{q:'水は物質である。',a:'○',mode:'written'}],nickname:'private',score:20};
+          const raw=c.sharedPayload(entry),payload=JSON.parse(raw);
+          assert.equal(payload.format,'ManaBeat-test');
+          assert.equal(payload.version,1);
+          assert.deepEqual(Object.keys(payload).sort(),['format','questions','title','version']);
+          const parsed=c.parseShared(raw);
+          assert.equal(parsed.questions.length,2);
+          assert.equal(parsed.questions[0].subject,'理科');
+          assert.equal(parsed.questions[0].unit,'化学式');
+          assert.equal(parsed.questions[1].a,'○');
+          assert.throws(()=>c.parseShared(JSON.stringify({...payload,version:2})));
+          assert.equal(c.rankingScoreCandidate().score,1);
+          c.state.comparisonEnabled=false;
+          assert.equal(c.rankingScoreCandidate(),null);
+          c.state.comparisonEnabled=true;c.score=2;
+          assert.equal(c.rankingScoreCandidate(),null);
+          assert.equal(c.savedSharingToken(),'');
           JS
