@@ -4,6 +4,7 @@ on:
     paths:
       - index.html
       - style.css
+      - app.js
       - sw.js
       - .github/workflows/frontend-check.yml
   workflow_dispatch:
@@ -18,34 +19,27 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - name: Check inline JavaScript
+      - name: Check JavaScript syntax and asset links
         run: |
-          node --input-type=module <<'JS'
-          import {readFileSync,writeFileSync,mkdtempSync} from 'node:fs';
-          import {tmpdir} from 'node:os';
-          import {join} from 'node:path';
-          import {execFileSync} from 'node:child_process';
-          const html=readFileSync('index.html','utf8');
-          const scripts=[...html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/gi)].filter(m=>! /\bsrc\s*=/.test(m[1]));
-          if(!scripts.length)throw Error('No inline scripts found');
-          const dir=mkdtempSync(join(tmpdir(),'manabeat-'));
-          for(const [i,m] of scripts.entries()){
-            const path=join(dir,'script-'+i+(/type\s*=\s*["']module["']/.test(m[1])?'.mjs':'.cjs'));
-            writeFileSync(path,m[2]);
-            execFileSync(process.execPath,['--check',path],{stdio:'inherit'});
-          }
-          JS
-      - name: Check service worker syntax and stylesheet link
-        run: |
+          node --check app.js
           node --check sw.js
-          node -e "const fs=require('node:fs');const html=fs.readFileSync('index.html','utf8');if(!html.includes('href=\"./style.css?v=85\"')||!fs.statSync('style.css').size)process.exit(1)"
+          node --input-type=module <<'JS'
+          import assert from 'node:assert/strict';
+          import {readFileSync,statSync} from 'node:fs';
+          const html=readFileSync('index.html','utf8');
+          assert(html.includes('href="./style.css?v=85"'));
+          assert(html.includes('src="./app.js?v=86"'));
+          assert(statSync('style.css').size>0);
+          assert(statSync('app.js').size>0);
+          assert.equal([...html.matchAll(/<script\b[^>]*>/gi)].length,1);
+          JS
       - name: Check subject-specific answer grading
         run: |
           node --input-type=module <<'JS'
           import {readFileSync} from 'node:fs';
           import {runInNewContext} from 'node:vm';
           import assert from 'node:assert/strict';
-          const html=readFileSync('index.html','utf8');
+          const html=readFileSync('app.js','utf8');
           const slice=(a,b)=>{const start=html.indexOf(a),end=html.indexOf(b,start);assert(start>=0&&end>start);return html.slice(start,end)};
           const context={};
           runInNewContext(slice('function strictAnswer(','function mathAnswerKey(')+slice('function scienceAnswerKey(','function answerDiff('),context);

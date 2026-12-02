@@ -5,6 +5,7 @@ on:
       - index.html
       - sw.js
       - style.css
+      - app.js
       - .github/workflows/mobile-smoke.yml
   workflow_dispatch:
 permissions:
@@ -29,12 +30,13 @@ jobs:
           import assert from 'node:assert/strict';
           import {createServer} from 'node:http';
           import {readFileSync} from 'node:fs';
-          const html=readFileSync('index.html'),sw=readFileSync('sw.js'),css=readFileSync('style.css');
+          const html=readFileSync('index.html'),sw=readFileSync('sw.js'),css=readFileSync('style.css'),appJs=readFileSync('app.js');
           const server=createServer((req,res)=>{
             const path=new URL(req.url,'http://localhost').pathname;
             if(path==='/'||path==='/index.html'){res.setHeader('Content-Type','text/html; charset=utf-8');res.end(html)}
             else if(path==='/sw.js'){res.setHeader('Content-Type','application/javascript');res.end(sw)}
             else if(path==='/style.css'){res.setHeader('Content-Type','text/css; charset=utf-8');res.end(css)}
+            else if(path==='/app.js'){res.setHeader('Content-Type','application/javascript; charset=utf-8');res.end(appJs)}
             else {res.statusCode=404;res.end()}
           });
           await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
@@ -465,7 +467,7 @@ jobs:
                 await offlinePage.addInitScript(seed=>{if(!localStorage.getItem('manabeat')){localStorage.setItem('manabeat',JSON.stringify(seed));localStorage.setItem('manabeatSharingLogin','T'.repeat(43))}},seed);
                 await offlinePage.goto(origin);
                 await offlinePage.waitForFunction(()=>!!navigator.serviceWorker.controller);
-                const cached=await offlinePage.evaluate(async()=>{const cache=await caches.open('manabeat-offline-v2');return !!await cache.match(new URL('style.css?v=85',location.href).href)&&!!await cache.match(new URL('index.html',location.href).href)});
+                const cached=await offlinePage.evaluate(async()=>{const cache=await caches.open('manabeat-offline-v3');return !!await cache.match(new URL('style.css?v=85',location.href).href)&&!!await cache.match(new URL('app.js?v=86',location.href).href)&&!!await cache.match(new URL('index.html',location.href).href)});
                 assert.equal(cached,true);
                 const before=await offlinePage.locator('.home-actions button').first().evaluate(e=>getComputedStyle(e).backgroundColor);
                 await offlineContext.setOffline(true);
@@ -477,7 +479,7 @@ jobs:
                 await offlinePage.getByRole('button',{name:'回答する',exact:true}).click();
                 assert.match(await offlinePage.locator('#result').innerText(),/正解/);
                 await offlineContext.close();
-                console.log(device+': offline stylesheet and study PASS');
+                console.log(device+': offline stylesheet, script and study PASS');
               }
             }finally{await browser.close()}
           }

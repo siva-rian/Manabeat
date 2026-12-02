@@ -1,13 +1,16 @@
-const CACHE='manabeat-offline-v2';
+const CACHE='manabeat-offline-v3';
 const ROOT=new URL('./',self.location.href).href;
 const PAGE=new URL('index.html',ROOT).href;
 const STYLE=new URL('style.css?v=85',ROOT).href;
-const STYLE_MARKER='href="./style.css?v=85"';
+const SCRIPT=new URL('app.js?v=86',ROOT).href;
+const ASSETS=[STYLE,SCRIPT];
+const MARKERS=['href="./style.css?v=85"','src="./app.js?v=86"'];
+const completePage=async response=>{const html=await response.clone().text();return MARKERS.every(marker=>html.includes(marker))};
 self.addEventListener('install',event=>event.waitUntil((async()=>{
-  const [page,style]=await Promise.all([fetch(new Request(PAGE,{cache:'reload'})),fetch(new Request(STYLE,{cache:'reload'}))]);
-  if(!page.ok||!style.ok||!(await page.clone().text()).includes(STYLE_MARKER))throw Error('Incomplete app release');
+  const [page,...assets]=await Promise.all([PAGE,...ASSETS].map(url=>fetch(new Request(url,{cache:'reload'}))));
+  if(!page.ok||assets.some(response=>!response.ok)||!(await completePage(page)))throw Error('Incomplete app release');
   const cache=await caches.open(CACHE);
-  await cache.put(STYLE,style);
+  await Promise.all(ASSETS.map((url,i)=>cache.put(url,assets[i])));
   await cache.put(PAGE,page);
   await self.skipWaiting();
 })()));
@@ -18,8 +21,8 @@ self.addEventListener('activate',event=>event.waitUntil((async()=>{
 self.addEventListener('fetch',event=>{
   const req=event.request,url=new URL(req.url);
   if(req.method!=='GET'||url.origin!==self.location.origin)return;
-  if(url.href===STYLE){
-    event.respondWith((async()=>{const cache=await caches.open(CACHE);return await cache.match(STYLE)||await fetch(req)})());
+  if(ASSETS.includes(url.href)){
+    event.respondWith((async()=>{const cache=await caches.open(CACHE);return await cache.match(url.href)||await fetch(req)})());
     return;
   }
   if(req.mode!=='navigate'||![new URL(ROOT).pathname,new URL(PAGE).pathname].includes(url.pathname))return;
@@ -27,7 +30,7 @@ self.addEventListener('fetch',event=>{
     const cache=await caches.open(CACHE);
     try{
       const res=await fetch(req);
-      if(res.ok){try{if((await res.clone().text()).includes(STYLE_MARKER)&&await cache.match(STYLE))await cache.put(PAGE,res.clone())}catch{}}
+      if(res.ok){try{if(await completePage(res)&&(await Promise.all(ASSETS.map(url=>cache.match(url)))).every(Boolean))await cache.put(PAGE,res.clone())}catch{}}
       return res;
     }catch{return await cache.match(PAGE)||new Response('Offline page unavailable',{status:503})}
   })());
