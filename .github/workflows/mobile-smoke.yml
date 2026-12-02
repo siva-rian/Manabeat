@@ -65,6 +65,19 @@ jobs:
               const key=async name=>page.getByRole('group',{name:'数式入力キー',exact:true}).getByRole('button',{name,exact:true}).click();
               const assertVisible=async selector=>assert.equal(await page.locator(selector).isVisible(),true,selector);
               const noOverflow=async()=>assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2),true,'Horizontal overflow');
+              const visual=await page.evaluate(()=>{
+                const button=document.querySelector('.home-actions button');
+                const css=getComputedStyle(button);
+                const linear=v=>{const x=v/255;return x<=.04045?x/12.92:((x+.055)/1.055)**2.4};
+                const luminance=s=>{const [r,g,b]=s.match(/\d+/g).map(Number);return .2126*linear(r)+.7152*linear(g)+.0722*linear(b)};
+                const fg=luminance(css.color),bg=luminance(css.backgroundColor);
+                return {contrast:(Math.max(fg,bg)+.05)/(Math.min(fg,bg)+.05),height:button.getBoundingClientRect().height,font:parseFloat(getComputedStyle(document.querySelector('.storage-capacity')).fontSize)};
+              });
+              assert.ok(visual.contrast>=4.5,'Primary button contrast');
+              assert.ok(visual.height>=44,'Primary button touch target');
+              assert.ok(visual.font>=13,'Storage label readability');
+              await noOverflow();
+              console.log(device+': visual contrast, text size and touch targets PASS');
               // Question creation must share while the tap is still active, even if copying is slow.
               await page.getByRole('button',{name:'テストを作る',exact:true}).click();
               await page.locator('#pdfs').setInputFiles({name:'test.pdf',mimeType:'application/pdf',buffer:Buffer.from('%PDF-1.4\n')});
