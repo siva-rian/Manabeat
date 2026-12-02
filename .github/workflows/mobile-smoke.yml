@@ -318,6 +318,28 @@ jobs:
               console.log(device+': weekly reflection and recovery progress PASS');
               console.log(device+': unit-specific review and session result breakdown PASS');
               console.log(device+': local analysis, deduplication, AI handoff and recommended review PASS');
+              // A stale tab must not overwrite a newer save, and invalid storage must remain intact.
+              const protectedSave=await page.evaluate(()=>{
+                const original=localStorage.getItem('manabeat');
+                const newer=JSON.stringify({...JSON.parse(original),xp:12345});
+                localStorage.setItem('manabeat',newer);
+                const blocked=!save()&&localStorage.getItem('manabeat')===newer;
+                localStorage.setItem('manabeat',original);
+                return blocked;
+              });
+              assert.equal(protectedSave,true);
+              await page.locator('#localStorageWarning').waitFor();
+              const original=await page.evaluate(()=>localStorage.getItem('manabeat'));
+              await page.evaluate(()=>localStorage.setItem('manabeat','{broken-json'));
+              await page.reload();
+              await page.getByRole('heading',{name:'学習データを保護中',exact:true}).waitFor();
+              assert.equal(await page.evaluate(()=>localStorage.getItem('manabeat')),'{broken-json');
+              assert.equal(await page.evaluate(()=>save()),false);
+              assert.equal(await page.getByRole('button',{name:'元のデータを保存',exact:true}).isVisible(),true);
+              await page.evaluate(original=>localStorage.setItem('manabeat',original),original);
+              await page.reload();
+              await page.getByRole('button',{name:'テストを作る',exact:true}).waitFor();
+              console.log(device+': stale save guard, corrupt storage protection and normal recovery PASS');
               assert.deepEqual(errors,[]);
               console.log(device+': English regression, mock exam, no page errors PASS');
               await context.close();
