@@ -157,6 +157,24 @@ jobs:
               await page.getByRole('button',{name:'採点する',exact:true}).click();
               assert.match(await page.locator('.score-ring').innerText(),/100%/);
               await noOverflow();
+              // True/false uses buttons even for older written questions, with symbol variants.
+              const tf={q:'水は物質である。○か×か。',a:'〇',mode:'written',subject:'理科'};
+              await page.evaluate(q=>startReview([q]),tf);
+              await page.locator('.true-false-options').waitFor();
+              assert.equal(await page.locator('#answer').isVisible(),false);
+              assert.equal(await page.locator('.true-false-options button').count(),2);
+              await page.getByRole('button',{name:'○',exact:true}).click();
+              assert.match(await page.locator('#result').innerText(),/正解！/);
+              const falseQ={q:'1+1=3。○か×か。',a:'✕',mode:'written',subject:'数学'};
+              await page.evaluate(q=>startMockExam([q]),falseQ);
+              assert.equal(await page.locator('.math-input-panel,.math-photo-panel').count(),0);
+              await page.getByRole('button',{name:'×',exact:true}).click();
+              await page.getByRole('button',{name:'採点する',exact:true}).click();
+              assert.match(await page.locator('.score-ring').innerText(),/100%/);
+              assert.deepEqual(await page.evaluate(()=>choiceOptions({q:'正誤を選べ',a:'✕',mode:'choice',options:['〇','✕']},[])),['○','×']);
+              assert.equal(await page.evaluate(()=>gradeAnswer('○',{q:'正誤を選べ',a:'✕',mode:'written'})),false);
+              await noOverflow();
+              console.log(device+': true/false study and exam PASS');
               // Export directly from the home management menu, without visiting history.
               await page.evaluate(q=>{
                 state.history=[{id:'export-smoke',title:'出力テスト',created:new Date().toISOString(),subject:'英語',questions:[q]}];
