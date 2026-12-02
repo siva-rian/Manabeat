@@ -333,6 +333,28 @@ jobs:
               console.log(device+': weekly reflection and recovery progress PASS');
               console.log(device+': unit-specific review and session result breakdown PASS');
               console.log(device+': local analysis, deduplication, AI handoff and recommended review PASS');
+              // Both input routes must preview before changing saved tests.
+              await page.evaluate(()=>{home();delete state.resume;save();material(true)});
+              await page.getByRole('heading',{name:'問題を取り込む',exact:true}).waitFor();
+              const beforeImport=await page.evaluate(()=>state.history.length);
+              await page.locator('#questionJson').setInputFiles({name:'preview.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify([{q:'水の化学式は？',a:'H2O',subject:'理科',mode:'written'}]))});
+              await page.getByText('取り込む問題：1問',{exact:true}).waitFor();
+              assert.equal(await page.evaluate(()=>state.history.length),beforeImport);
+              await page.getByText('コピー・貼り付けで取り込む',{exact:true}).click();
+              await page.evaluate(()=>Object.defineProperty(navigator,'clipboard',{configurable:true,value:{readText:async()=>JSON.stringify([{q:'酸素の化学式は？',a:'O2',subject:'理科',mode:'written'}])}}));
+              await page.locator('#pasteResult').click();
+              await page.locator('#filePreview').getByText('酸素の化学式は？ → O2',{exact:true}).waitFor();
+              assert.equal(await page.evaluate(()=>state.history.length),beforeImport);
+              await page.evaluate(()=>Object.defineProperty(navigator,'clipboard',{configurable:true,value:{readText:async()=>'invalid'}}));
+              await page.locator('#pasteResult').click();
+              await page.getByText(/以前の入力は保持しています/).waitFor();
+              assert.match(await page.locator('#source').inputValue(),/酸素の化学式/);
+              await page.evaluate(()=>{state.resume={questions:[{q:'途中の問題',a:'答え'}],index:0,score:0,misses:[],reviewing:false};save();window.originalConfirm=window.confirm;window.confirm=()=>false});
+              await page.locator('#manualCreate').click();
+              assert.equal(await page.evaluate(()=>state.history.length),beforeImport);
+              assert.equal(await page.evaluate(()=>validResume(state.resume)),true);
+              await page.evaluate(()=>{window.confirm=window.originalConfirm;delete state.resume;save();home()});
+              console.log(device+': import previews, invalid clipboard protection and cancelled registration PASS');
               // A stale tab must not overwrite a newer save, and invalid storage must remain intact.
               const protectedSave=await page.evaluate(()=>{
                 const original=localStorage.getItem('manabeat');
