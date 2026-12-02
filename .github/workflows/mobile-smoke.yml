@@ -1,0 +1,138 @@
+name: Mobile browser smoke test
+on:
+  push:
+    paths:
+      - index.html
+      - sw.js
+      - .github/workflows/mobile-smoke.yml
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  mobile:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install browser test tools
+        run: |
+          npm install --no-save --no-package-lock playwright@1.58.2
+          npx playwright install --with-deps chromium webkit
+      - name: Mobile math and photo review smoke test
+        run: |
+          node --input-type=module <<'JS'
+          import {chromium,webkit,devices} from 'playwright';
+          import assert from 'node:assert/strict';
+          import {createServer} from 'node:http';
+          import {readFileSync} from 'node:fs';
+          const html=readFileSync('index.html'),sw=readFileSync('sw.js');
+          const server=createServer((req,res)=>{
+            const path=new URL(req.url,'http://localhost').pathname;
+            if(path==='/'||path==='/index.html'){res.setHeader('Content-Type','text/html; charset=utf-8');res.end(html)}
+            else if(path==='/sw.js'){res.setHeader('Content-Type','application/javascript');res.end(sw)}
+            else {res.statusCode=404;res.end()}
+          });
+          await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
+          const origin='http://127.0.0.1:'+server.address().port;
+          const math={q:'1/2 + 3/4 を計算しなさい。（同じ値なら表記自由）',a:'5/4',mode:'written',subject:'数学'};
+          const radical={q:'√12を簡単にしなさい。',a:'2√3',mode:'written',subject:'数学'};
+          const english={q:'「りんご」を英語で書きなさい。',a:'apple',mode:'written',subject:'英語'};
+          const seed={nickname:'テスト用',comparisonEnabled:true,history:[],favorites:[],lastQuestions:[math,radical,english]};
+          try{
+          for(const [engine,device] of [[chromium,'Pixel 7'],[webkit,'iPhone 13']]){
+            const browser=await engine.launch({headless:true});
+            try{
+              const context=await browser.newContext({...devices[device],serviceWorkers:'block'});
+              await context.route('**/*',r=>r.request().url().startsWith(origin+'/')?r.continue():r.abort());
+              const page=await context.newPage();
+              const errors=[];page.on('pageerror',e=>errors.push(e.message));
+              page.on('dialog',d=>d.accept());
+              await page.addInitScript(seed=>{
+                if(!sessionStorage.getItem('smokeSeed')){
+                  localStorage.setItem('manabeat',JSON.stringify(seed));
+                  localStorage.setItem('manabeatSharingLogin','T'.repeat(43));
+                  sessionStorage.setItem('smokeSeed','1');
+                }
+                Object.defineProperty(navigator,'canShare',{configurable:true,value:()=>true});
+                Object.defineProperty(navigator,'share',{configurable:true,value:async data=>{window.smokeShare={text:data.text,files:data.files.map(f=>({name:f.name,size:f.size,type:f.type}))}}});
+              },seed);
+              await page.goto(origin);
+              await page.waitForFunction(()=>typeof startReview==='function' && typeof navCurrent!=='undefined' && !!navCurrent);
+              const startOne=async q=>{await page.evaluate(q=>startReview([q]),q);await page.locator('#answer').waitFor({state:'visible'})};
+              const key=async name=>page.getByRole('group',{name:'数式入力キー',exact:true}).getByRole('button',{name,exact:true}).click();
+              const assertVisible=async selector=>assert.equal(await page.locator(selector).isVisible(),true,selector);
+              const noOverflow=async()=>assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2),true,'Horizontal overflow');
+              await startOne(math);
+              assert.equal(await page.locator('#q .math-fraction').count(),2);
+              await key('5');await key('分数の区切り');await key('4');
+              assert.equal(await page.locator('#answer').inputValue(),'5/4');
+              await assertVisible('.math-preview .math-fraction');
+              await key('一字削除');assert.equal(await page.locator('#answer').inputValue(),'5/');
+              await key('全部消す');assert.equal(await page.locator('#answer').inputValue(),'');
+              await key('1');await key('.');await key('2');await key('5');
+              await noOverflow();
+              await page.getByRole('button',{name:'回答する',exact:true}).click();
+              assert.match(await page.locator('#result').innerText(),/正解/);
+              console.log(device+': fraction preview, keys, delete and equivalent grading PASS');
+              await startOne(radical);
+              await key('2');await key('ルート');await key('3');
+              assert.equal(await page.locator('#answer').inputValue(),'2√3');
+              await assertVisible('.math-preview .math-root');
+              const panel=page.locator('.math-photo-panel');
+              await panel.locator('summary').first().click();
+              const img=await page.evaluate(()=>{const c=document.createElement('canvas');c.width=320;c.height=160;const ctx=c.getContext('2d');ctx.fillStyle='white';ctx.fillRect(0,0,320,160);ctx.fillStyle='black';ctx.font='24px sans-serif';ctx.fillText('2√3',10,40);return c.toDataURL('image/png').split(',')[1]});
+              const photo={name:'dummy.png',mimeType:'image/png',buffer:Buffer.from(img,'base64')};
+              const photoInput=panel.locator('input[type=file][accept="image/*"]').first();
+              await photoInput.setInputFiles(photo);
+              await panel.locator('.math-photo-preview').waitFor({state:'visible'});
+              assert.equal(await panel.getByRole('button',{name:'写真と指示を共有'}).isEnabled(),false);
+              await panel.getByRole('checkbox').check();
+              await panel.getByRole('button',{name:'写真と指示を共有'}).click();
+              await page.waitForFunction(()=>window.smokeShare);
+              const sent=await page.evaluate(()=>window.smokeShare);
+              assert.equal(sent.files[0].type,'image/jpeg');
+              assert.ok(sent.files[0].size>0);
+              assert.ok(!sent.text.includes('"a":'));
+              const reviewId=await page.evaluate(()=>sessionStorage.getItem('manabeatMathReviewPending'));
+              assert.ok(sent.text.includes(reviewId));
+              const review={reviewId,answer:'2√3',process:'correct',feedback:'テスト用の講評'};
+              const resultInput=panel.locator('input[type=file][accept^=".json"]');
+              await resultInput.setInputFiles({name:'review.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(review))});
+              await panel.getByRole('button',{name:'この答案を回答欄に入れる'}).waitFor();
+              await panel.getByRole('button',{name:'この答案を回答欄に入れる'}).click();
+              assert.equal(await page.locator('#answer').inputValue(),'2√3');
+              assert.equal(await panel.evaluate(e=>e.open),false);
+              await panel.locator('summary').first().click();
+              await photoInput.setInputFiles(photo);
+              await page.waitForFunction(old=>{const v=sessionStorage.getItem('manabeatMathReviewPending');return !!v&&v!==old},reviewId);
+              await resultInput.setInputFiles({name:'stale.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(review))});
+              await panel.getByText(/撮り直す前の講評/).waitFor();
+              assert.equal(await panel.getByRole('button',{name:'この答案を回答欄に入れる'}).count(),0);
+              await noOverflow();
+              console.log(device+': image preparation, consent, simulated share, JSON import, stale review rejection PASS');
+              await page.reload();
+              await page.getByRole('button',{name:'続きから学習',exact:true}).click();
+              await page.locator('.math-photo-panel summary').first().click();
+              await page.getByText(/前回の講評を取り込めます/).waitFor();
+              console.log(device+': photo review session resume PASS');
+              await startOne(english);
+              assert.equal(await page.locator('.math-input-panel,.math-photo-panel').count(),0);
+              await page.locator('#answer').fill('apple');
+              await page.getByRole('button',{name:'回答する',exact:true}).click();
+              assert.match(await page.locator('#result').innerText(),/正解/);
+              await page.evaluate(q=>startMockExam([q]),math);
+              assert.equal(await page.locator('.math-photo-panel').count(),0);
+              await key('5');await key('分数の区切り');await key('4');
+              await page.getByRole('button',{name:'採点する',exact:true}).click();
+              assert.match(await page.locator('.score-ring').innerText(),/100%/);
+              await noOverflow();
+              assert.deepEqual(errors,[]);
+              console.log(device+': English regression, mock exam, no page errors PASS');
+              await context.close();
+            }finally{await browser.close()}
+          }
+          }finally{server.close()}
+          JS
