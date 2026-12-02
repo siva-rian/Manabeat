@@ -33,3 +33,24 @@ jobs:
             execFileSync(process.execPath,['--check',path],{stdio:'inherit'});
           }
           JS
+      - name: Check subject-specific answer grading
+        run: |
+          node --input-type=module <<'JS'
+          import {readFileSync} from 'node:fs';
+          import {runInNewContext} from 'node:vm';
+          import assert from 'node:assert/strict';
+          const html=readFileSync('index.html','utf8');
+          const slice=(a,b)=>{const start=html.indexOf(a),end=html.indexOf(b,start);assert(start>=0&&end>start);return html.slice(start,end)};
+          const context={};
+          runInNewContext(slice('function strictAnswer(','function mathAnswerKey(')+slice('function scienceAnswerKey(','function answerDiff('),context);
+          const grade=(input,a,subject,mode='written',strict=false)=>context.gradeAnswer(input,{a,subject,mode,q:'テスト'},strict);
+          for(const input of ['co2','C O 2','Ｃｏ２'.replace('２','2'),' CO2 '])assert.equal(grade(input,'CO2','理科'),true,input);
+          assert.equal(grade(' 10　N ','10n','理科'),true);
+          assert.equal(grade('H2O','H2O2','理科'),false);
+          assert.equal(grade('10N','11N','理科'),false);
+          assert.equal(grade('co2','CO2','理科','choice',true),true);
+          assert.equal(grade('',' ','理科'),false);
+          assert.equal(grade('apple','Apple','英語'),false);
+          assert.equal(grade('a pple','apple','英語'),false);
+          assert.equal(grade('東 京','東京','国語','handwriting'),false);
+          JS
