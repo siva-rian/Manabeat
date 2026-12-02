@@ -78,6 +78,19 @@ jobs:
               assert.ok(visual.font>=13,'Storage label readability');
               await noOverflow();
               console.log(device+': visual contrast, text size and touch targets PASS');
+              const redundantWrites=await page.evaluate(()=>{
+                const original=Storage.prototype.setItem;let writes=0;
+                try{Storage.prototype.setItem=function(k,v){if(k==='manabeat')writes++;return original.call(this,k,v)};save();writes=0;save();save();return writes}finally{Storage.prototype.setItem=original}
+              });
+              assert.equal(redundantWrites,0);
+              const rec=page.locator('.home-learning-card .home-more');
+              assert.equal(await rec.locator('section').count(),0);
+              await rec.locator('summary').click();
+              await rec.locator('section').waitFor();
+              await rec.locator('summary').click();
+              await rec.locator('summary').click();
+              assert.equal(await rec.locator('section').count(),1);
+              console.log(device+': deferred recommendations and unchanged saves PASS');
               // Question creation must share while the tap is still active, even if copying is slow.
               await page.getByRole('button',{name:'テストを作る',exact:true}).click();
               await page.locator('#pdfs').setInputFiles({name:'test.pdf',mimeType:'application/pdf',buffer:Buffer.from('%PDF-1.4\n')});
@@ -354,6 +367,12 @@ jobs:
               assert.equal(await page.getByRole('button',{name:'一字削除',exact:true}).isVisible(),false);
               await page.locator('#answer').fill('applex');
               await help.locator('summary').first().click();
+              assert.equal(await help.locator('canvas').count(),0);
+              await help.getByText('手書き練習パネル',{exact:true}).click();
+              await help.locator('canvas').waitFor();
+              await help.getByText('手書き練習パネル',{exact:true}).click();
+              await help.getByText('手書き練習パネル',{exact:true}).click();
+              assert.equal(await help.locator('canvas').count(),1);
               await help.getByRole('button',{name:'一字削除',exact:true}).click();
               assert.equal(await page.locator('#answer').inputValue(),'apple');
               await help.locator('summary').first().click();
