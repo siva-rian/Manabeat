@@ -1,0 +1,35 @@
+name: Frontend syntax check
+on:
+  push:
+    paths:
+      - index.html
+      - .github/workflows/frontend-check.yml
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  syntax:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Check inline JavaScript
+        run: |
+          node --input-type=module <<'JS'
+          import {readFileSync,writeFileSync,mkdtempSync} from 'node:fs';
+          import {tmpdir} from 'node:os';
+          import {join} from 'node:path';
+          import {execFileSync} from 'node:child_process';
+          const html=readFileSync('index.html','utf8');
+          const scripts=[...html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/gi)].filter(m=>! /\bsrc\s*=/.test(m[1]));
+          if(!scripts.length)throw Error('No inline scripts found');
+          const dir=mkdtempSync(join(tmpdir(),'manabeat-'));
+          for(const [i,m] of scripts.entries()){
+            const path=join(dir,'script-'+i+(/type\s*=\s*["']module["']/.test(m[1])?'.mjs':'.cjs'));
+            writeFileSync(path,m[2]);
+            execFileSync(process.execPath,['--check',path],{stdio:'inherit'});
+          }
+          JS
