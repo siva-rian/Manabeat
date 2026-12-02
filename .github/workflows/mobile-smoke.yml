@@ -94,6 +94,7 @@ jobs:
               await noOverflow();
               console.log(device+': question creation, delayed clipboard and AI fallback PASS');
               await startOne(math);
+              assert.equal(await page.locator('.quiz-help,.answer-controls:not(.math-photo-panel .answer-controls)').count(),0);
               assert.equal(await page.locator('#q .math-fraction').count(),2);
               await key('5');await key('分数の区切り');await key('4');
               assert.equal(await page.locator('#answer').inputValue(),'5/4');
@@ -163,6 +164,7 @@ jobs:
               await page.locator('.true-false-options').waitFor();
               assert.equal(await page.locator('#answer').isVisible(),false);
               assert.equal(await page.locator('.true-false-options button').count(),2);
+              assert.equal(await page.locator('.quiz-help,canvas,.math-input-panel,.math-photo-panel').count(),0);
               await page.getByRole('button',{name:'○',exact:true}).click();
               assert.match(await page.locator('#result').innerText(),/正解！/);
               const falseQ={q:'1+1=3。○か×か。',a:'✕',mode:'written',subject:'数学'};
@@ -333,6 +335,25 @@ jobs:
               console.log(device+': weekly reflection and recovery progress PASS');
               console.log(device+': unit-specific review and session result breakdown PASS');
               console.log(device+': local analysis, deduplication, AI handoff and recommended review PASS');
+              await startOne(english);
+              const help=page.locator('.quiz-help');
+              assert.equal(await help.evaluate(e=>e.open),false);
+              assert.equal(await page.getByRole('button',{name:'一字削除',exact:true}).isVisible(),false);
+              await page.locator('#answer').fill('applex');
+              await help.locator('summary').first().click();
+              await help.getByRole('button',{name:'一字削除',exact:true}).click();
+              assert.equal(await page.locator('#answer').inputValue(),'apple');
+              await help.locator('summary').first().click();
+              await page.getByRole('button',{name:'回答する',exact:true}).click();
+              assert.match(await page.locator('#result').innerText(),/正解！/);
+              await page.evaluate(q=>startReview([q]),{q:'日本の首都は？',a:'東京',mode:'choice',options:['東京','大阪','京都','札幌'],subject:'社会'});
+              await page.locator('.quiz-options').waitFor();
+              assert.equal(await page.locator('.quiz-options button').count(),4);
+              assert.equal(await page.locator('.quiz-help,canvas,.math-input-panel,.math-photo-panel').count(),0);
+              await noOverflow();
+              await page.getByRole('button',{name:/東京/}).click();
+              assert.match(await page.locator('#result').innerText(),/正解！/);
+              console.log(device+': compact question-specific input controls PASS');
               // Both input routes must preview before changing saved tests.
               await page.evaluate(()=>{home();delete state.resume;save();material(true)});
               await page.getByRole('heading',{name:'問題を取り込む',exact:true}).waitFor();
