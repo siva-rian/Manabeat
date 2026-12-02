@@ -7,6 +7,7 @@ on:
       - app.js
       - quiz.js
       - analysis.js
+      - storage.js
       - sw.js
       - .github/workflows/frontend-check.yml
   workflow_dispatch:
@@ -26,22 +27,26 @@ jobs:
           node --check app.js
           node --check quiz.js
           node --check analysis.js
+          node --check storage.js
           node --check sw.js
           node --input-type=module <<'JS'
           import assert from 'node:assert/strict';
           import {readFileSync,statSync} from 'node:fs';
           const html=readFileSync('index.html','utf8');
           assert(html.includes('href="./style.css?v=85"'));
-          assert(html.includes('src="./app.js?v=88"'));
+          assert(html.includes('src="./app.js?v=89"'));
           assert(html.includes('src="./quiz.js?v=88"'));
           assert(html.includes('src="./analysis.js?v=88"'));
           assert(html.indexOf('src="./quiz.js?v=88"')<html.indexOf('src="./analysis.js?v=88"'));
-          assert(html.indexOf('src="./analysis.js?v=88"')<html.indexOf('src="./app.js?v=88"'));
+          assert(html.includes('src="./storage.js?v=89"'));
+          assert(html.indexOf('src="./analysis.js?v=88"')<html.indexOf('src="./storage.js?v=89"'));
+          assert(html.indexOf('src="./storage.js?v=89"')<html.indexOf('src="./app.js?v=89"'));
           assert(statSync('style.css').size>0);
           assert(statSync('app.js').size>0);
           assert(statSync('quiz.js').size>0);
           assert(statSync('analysis.js').size>0);
-          assert.equal([...html.matchAll(/<script\b[^>]*>/gi)].length,3);
+          assert(statSync('storage.js').size>0);
+          assert.equal([...html.matchAll(/<script\b[^>]*>/gi)].length,4);
           JS
       - name: Check subject-specific answer grading
         run: |
@@ -102,4 +107,43 @@ jobs:
           assert.equal(week.days.length,7);
           assert.equal(week.attempts,5);
           assert.equal(week.hits,3);
+          JS
+      - name: Check storage compatibility and backup round trip
+        run: |
+          node --input-type=module <<'JS'
+          import {readFileSync} from 'node:fs';
+          import {createContext,runInContext} from 'node:vm';
+          import assert from 'node:assert/strict';
+          const source=['quiz.js','analysis.js','storage.js'].map(f=>readFileSync(f,'utf8')).join('\n');
+          const q={q:'水の化学式',a:'H2O',subject:'理科',unit:'化学式',mode:'written'};
+          const entry={id:'legacy',title:'理科',created:'2026-12-02T00:00:00.000Z',subject:'理科',unit:'化学式',questions:[q]};
+          const original={xp:40,total:3,hits:2,history:[entry],favorites:[entry],wrong:[q],lastQuestions:[q],stats:{},daily:{},nickname:'テスト用',comparisonEnabled:true,adminNicknameConsent:true};
+          function boot(raw){
+            let value=raw,writes=0;
+            const context=createContext({localStorage:{getItem:()=>value,setItem:(k,v)=>{assert.equal(k,'manabeat');value=v;writes++}},window:{addEventListener(){}},document:{querySelector:()=>null}});
+            runInContext(source,context);
+            return {context,value:()=>value,writes:()=>writes,run:code=>runInContext(code,context)};
+          }
+          const good=boot(JSON.stringify(original));
+          assert.equal(good.run('startupStorageError'),false);
+          assert.equal(good.run('state.history[0].questions[0].a'),'H2O');
+          assert.equal(good.run('state.adminNicknameConsent'),true);
+          assert.equal(good.writes(),0);
+          const result=good.run("parseBackup(JSON.stringify({format:'ManaBeat-backup',version:1,data:backupState(state)}))");
+          assert.equal(result.total,3);
+          assert.equal(result.favorites[0].id,'legacy');
+          assert.equal(result.history[0].questions[0].unit,'化学式');
+          assert.equal(result.comparisonEnabled,false);
+          assert.equal(result.adminNicknameConsent,undefined);
+          assert.equal(good.run('save()'),true);
+          const first=good.writes();
+          assert.equal(good.run('save()'),true);
+          assert.equal(good.writes(),first);
+          for(const raw of ['{broken-json',JSON.stringify({...original,history:[{id:'broken'}]})]){
+            const bad=boot(raw);
+            assert.equal(bad.run('startupStorageError'),true);
+            assert.equal(bad.run('save()'),false);
+            assert.equal(bad.value(),raw);
+            assert.equal(bad.writes(),0);
+          }
           JS
