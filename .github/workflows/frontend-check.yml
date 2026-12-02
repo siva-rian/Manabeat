@@ -5,6 +5,7 @@ on:
       - index.html
       - style.css
       - app.js
+      - quiz.js
       - sw.js
       - .github/workflows/frontend-check.yml
   workflow_dispatch:
@@ -22,16 +23,20 @@ jobs:
       - name: Check JavaScript syntax and asset links
         run: |
           node --check app.js
+          node --check quiz.js
           node --check sw.js
           node --input-type=module <<'JS'
           import assert from 'node:assert/strict';
           import {readFileSync,statSync} from 'node:fs';
           const html=readFileSync('index.html','utf8');
           assert(html.includes('href="./style.css?v=85"'));
-          assert(html.includes('src="./app.js?v=86"'));
+          assert(html.includes('src="./app.js?v=87"'));
+          assert(html.includes('src="./quiz.js?v=87"'));
+          assert(html.indexOf('src="./quiz.js?v=87"')<html.indexOf('src="./app.js?v=87"'));
           assert(statSync('style.css').size>0);
           assert(statSync('app.js').size>0);
-          assert.equal([...html.matchAll(/<script\b[^>]*>/gi)].length,1);
+          assert(statSync('quiz.js').size>0);
+          assert.equal([...html.matchAll(/<script\b[^>]*>/gi)].length,2);
           JS
       - name: Check subject-specific answer grading
         run: |
@@ -39,10 +44,9 @@ jobs:
           import {readFileSync} from 'node:fs';
           import {runInNewContext} from 'node:vm';
           import assert from 'node:assert/strict';
-          const html=readFileSync('app.js','utf8');
-          const slice=(a,b)=>{const start=html.indexOf(a),end=html.indexOf(b,start);assert(start>=0&&end>start);return html.slice(start,end)};
+          const source=readFileSync('quiz.js','utf8');
           const context={};
-          runInNewContext(slice('function strictAnswer(','function mathAnswerKey(')+slice('function scienceAnswerKey(','function answerDiff('),context);
+          runInNewContext(source,context);
           const grade=(input,a,subject,mode='written',strict=false)=>context.gradeAnswer(input,{a,subject,mode,q:'テスト'},strict);
           for(const input of ['co2','C O 2','Ｃｏ２'.replace('２','2'),' CO2 '])assert.equal(grade(input,'CO2','理科'),true,input);
           assert.equal(grade(' 10　N ','10n','理科'),true);
@@ -53,4 +57,15 @@ jobs:
           assert.equal(grade('apple','Apple','英語'),false);
           assert.equal(grade('a pple','apple','英語'),false);
           assert.equal(grade('東 京','東京','国語','handwriting'),false);
+          assert.equal(grade('〇','○','社会'),true);
+          assert.equal(grade('✕','×','数学'),true);
+          assert.equal(grade('○','×','数学'),false);
+          assert.equal(context.gradeAnswer('0.5',{q:'計算しなさい。（同じ値なら表記自由）',a:'1/2',subject:'数学',mode:'written'}),true);
+          assert.equal(context.gradeAnswer('0.5',{q:'分数で答えなさい。',a:'1/2',subject:'数学',mode:'written'}),false);
+          assert.equal(grade('2√3','2√3','数学'),true);
+          const list=Array.from({length:25},(_,i)=>({q:'問題'+i,a:String(i)}));
+          const picked=context.selectQuestions([...list,list[0]],{},0,()=>0.5,null,20);
+          assert.equal(picked.length,20);
+          assert.equal(new Set(picked.map(q=>q.q)).size,20);
+          assert.equal(context.reviewQuestions([list[0],list[0],list[1]]).length,2);
           JS

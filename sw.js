@@ -1,10 +1,11 @@
-const CACHE='manabeat-offline-v3';
+const CACHE='manabeat-offline-v4';
 const ROOT=new URL('./',self.location.href).href;
 const PAGE=new URL('index.html',ROOT).href;
 const STYLE=new URL('style.css?v=85',ROOT).href;
-const SCRIPT=new URL('app.js?v=86',ROOT).href;
-const ASSETS=[STYLE,SCRIPT];
-const MARKERS=['href="./style.css?v=85"','src="./app.js?v=86"'];
+const SCRIPT=new URL('app.js?v=87',ROOT).href;
+const QUIZ=new URL('quiz.js?v=87',ROOT).href;
+const ASSETS=[STYLE,QUIZ,SCRIPT];
+const MARKERS=['href="./style.css?v=85"','src="./quiz.js?v=87"','src="./app.js?v=87"'];
 const completePage=async response=>{const html=await response.clone().text();return MARKERS.every(marker=>html.includes(marker))};
 self.addEventListener('install',event=>event.waitUntil((async()=>{
   const [page,...assets]=await Promise.all([PAGE,...ASSETS].map(url=>fetch(new Request(url,{cache:'reload'}))));
