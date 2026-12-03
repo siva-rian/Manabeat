@@ -52,3 +52,25 @@ summary{line-height:1.5}
 .tutorial-stage .tutorial-caption{min-height:0;padding:12px 14px;font-size:15px;line-height:1.65}
 .tutorial-paused .tutorial-tap,.tutorial-paused .tutorial-ripple{display:none}
 .tutorial-counter{display:block;margin-bottom:8px;font-variant-numeric:tabular-nums}
+
+/* RC96: adaptive tablet/desktop widths; preserve existing phone layout and controls. */
+@media (min-width: 700px) {
+  body { max-width: 820px; padding: 24px max(24px, env(safe-area-inset-right)) calc(24px + env(safe-area-inset-bottom, 0px)) max(24px, env(safe-area-inset-left)); }
+  .app-nav { top: env(safe-area-inset-top, 0px); gap: 12px; }
+  .home-actions,.home-feature-grid,.material-actions,.home-tools,.home-shortcuts,.quick-actions,.library-actions,.result-actions { gap: 12px; }
+  .home-feature-grid button { min-height: 76px; }
+  .quiz-question { padding: 24px; }
+  .quiz-options button { min-height: 64px; }
+  .math-keys { gap: 10px; }
+  .math-keys button { min-height: 52px; }
+  .quiz-help canvas[aria-label="一文字の手書き練習欄"] { max-width: 400px !important; }
+  .math-photo-preview { max-height: 360px; }
+  .tutorial-stage .tutorial-phone { max-width: 520px; margin-inline: auto; }
+}
+@media (min-width: 1000px) {
+  body { max-width: 900px; }
+}
+@media (min-width: 700px) and (max-height: 600px) {
+  body { padding-top: 12px; }
+  .quiz-help canvas[aria-label="一文字の手書き練習欄"] { max-width: 340px !important; }
+}

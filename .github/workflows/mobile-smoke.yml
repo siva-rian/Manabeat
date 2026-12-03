@@ -91,6 +91,18 @@ jobs:
               assert.ok(visual.font>=13,'Storage label readability');
               await noOverflow();
               console.log(device+': visual contrast, text size and touch targets PASS');
+
+              // Resize the same document to tablet portrait and landscape, then restore the phone viewport.
+              const phoneViewport=page.viewportSize();
+              for(const viewport of [{width:768,height:1024},{width:1024,height:768},{width:1024,height:540}]){
+                await page.setViewportSize(viewport);
+                assert.ok(await page.locator('body').evaluate(e=>e.getBoundingClientRect().width)>600,'Tablet uses available width');
+                await noOverflow();
+                assert.ok(await page.locator('.home-actions button').first().evaluate(e=>e.getBoundingClientRect().height)>=44);
+              }
+              await page.setViewportSize(phoneViewport);
+              await noOverflow();
+
               const redundantWrites=await page.evaluate(()=>{
                 const original=Storage.prototype.setItem;let writes=0;
                 try{Storage.prototype.setItem=function(k,v){if(k==='manabeat')writes++;return original.call(this,k,v)};save();writes=0;save();save();return writes}finally{Storage.prototype.setItem=original}
@@ -422,6 +434,17 @@ jobs:
               assert.equal(await help.locator('canvas').count(),0);
               await help.getByText('手書き練習パネル',{exact:true}).click();
               await help.locator('canvas').waitFor();
+
+              const padPhoneViewport=page.viewportSize();
+              for(const viewport of [{width:768,height:1024},{width:1024,height:768}]){
+                await page.setViewportSize(viewport);
+                assert.ok(await help.locator('canvas').evaluate(e=>{const r=e.getBoundingClientRect();return r.width>=390&&Math.abs(r.width-r.height)<2}),'Tablet hand writing area');
+                assert.equal(await page.locator('#answer').inputValue(),'applex');
+                await noOverflow();
+              }
+              await page.setViewportSize(padPhoneViewport);
+              await noOverflow();
+
               await help.getByText('手書き練習パネル',{exact:true}).click();
               await help.getByText('手書き練習パネル',{exact:true}).click();
               assert.equal(await help.locator('canvas').count(),1);
@@ -586,7 +609,7 @@ jobs:
                 await offlinePage.addInitScript(seed=>{if(!localStorage.getItem('manabeat')){localStorage.setItem('manabeat',JSON.stringify(seed));localStorage.setItem('manabeatSharingLogin','T'.repeat(43))}},seed);
                 await offlinePage.goto(origin);
                 await offlinePage.waitForFunction(()=>!!navigator.serviceWorker.controller);
-                const cached=await offlinePage.evaluate(async()=>{const cache=await caches.open('manabeat-offline-v12');return !!await cache.match(new URL('style.css?v=94',location.href).href)&&!!await cache.match(new URL('quiz.js?v=88',location.href).href)&&!!await cache.match(new URL('analysis.js?v=88',location.href).href)&&!!await cache.match(new URL('storage.js?v=89',location.href).href)&&!!await cache.match(new URL('sharing.js?v=90',location.href).href)&&!!await cache.match(new URL('app.js?v=95',location.href).href)&&!!await cache.match(new URL('index.html',location.href).href)});
+                const cached=await offlinePage.evaluate(async()=>{const cache=await caches.open('manabeat-offline-v13');return !!await cache.match(new URL('style.css?v=96',location.href).href)&&!!await cache.match(new URL('quiz.js?v=88',location.href).href)&&!!await cache.match(new URL('analysis.js?v=88',location.href).href)&&!!await cache.match(new URL('storage.js?v=89',location.href).href)&&!!await cache.match(new URL('sharing.js?v=90',location.href).href)&&!!await cache.match(new URL('app.js?v=95',location.href).href)&&!!await cache.match(new URL('index.html',location.href).href)});
                 assert.equal(cached,true);
                 const before=await offlinePage.locator('.home-actions button').first().evaluate(e=>getComputedStyle(e).backgroundColor);
                 failPage=true;
