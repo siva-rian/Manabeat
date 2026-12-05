@@ -74,3 +74,14 @@ summary{line-height:1.5}
   body { padding-top: 12px; }
   .quiz-help canvas[aria-label="一文字の手書き練習欄"] { max-width: 340px !important; }
 }
+
+/* Keep the import action beside the pasted data; previews are optional. */
+#importPanel #source{height:96px;min-height:64px;display:block;resize:vertical;margin:4px 0 6px}
+#importPanel.import-ready #source:not(:focus){height:64px}
+#importPanel #pasteHelp{display:block;font-size:13px;line-height:1.4}
+#importPanel.import-ready #pasteHelp{display:none}
+#importPanel #status{margin:6px 0;font-size:14px;line-height:1.4;overflow-wrap:anywhere}
+#importPanel #manualCreate{margin-top:4px;scroll-margin-top:72px;scroll-margin-bottom:12px}
+#importPanel #filePreview details{margin:8px 0}
+#importPanel #filePreview summary{display:list-item;padding:10px 0;line-height:1.4;font-size:14px}
+#importPanel #filePreview p{margin:6px 0;font-size:14px}
