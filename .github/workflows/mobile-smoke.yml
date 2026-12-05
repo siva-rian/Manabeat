@@ -157,6 +157,10 @@ jobs:
               await noOverflow();
               await page.evaluate(()=>{for(const m of materials)if(m.url)URL.revokeObjectURL(m.url);materials.length=0;material()});
               console.log(device+': 12-photo selection and preparation PASS');
+              assert.equal(await page.locator('#title').isVisible(),false);
+              assert.equal(await page.locator('#title').inputValue(),'');
+              assert.match(await page.evaluate(()=>automaticTestTitle([{q:'確認',a:'答え',subject:'社会',unit:'江戸時代'}])),/^社会・江戸時代（/);
+              assert.match(await page.evaluate(()=>automaticTestTitle([{q:'確認',a:'答え'}])),/^テスト（/);
               await page.locator('#pdfs').setInputFiles({name:'test.pdf',mimeType:'application/pdf',buffer:Buffer.from('%PDF-1.4\n')});
               await page.evaluate(()=>{
                 window.smokeShare=null;
@@ -659,7 +663,7 @@ jobs:
                 await offlinePage.addInitScript(seed=>{if(!localStorage.getItem('manabeat')){localStorage.setItem('manabeat',JSON.stringify(seed));localStorage.setItem('manabeatSharingLogin','T'.repeat(43))}},seed);
                 await offlinePage.goto(origin);
                 await offlinePage.waitForFunction(()=>!!navigator.serviceWorker.controller);
-                const cached=await offlinePage.evaluate(async()=>{const cache=await caches.open('manabeat-offline-v18');return !!await cache.match(new URL('style.css?v=102',location.href).href)&&!!await cache.match(new URL('quiz.js?v=97',location.href).href)&&!!await cache.match(new URL('analysis.js?v=88',location.href).href)&&!!await cache.match(new URL('storage.js?v=89',location.href).href)&&!!await cache.match(new URL('sharing.js?v=90',location.href).href)&&!!await cache.match(new URL('app.js?v=102',location.href).href)&&!!await cache.match(new URL('index.html',location.href).href)});
+                const cached=await offlinePage.evaluate(async()=>{const cache=await caches.open('manabeat-offline-v19');return !!await cache.match(new URL('style.css?v=102',location.href).href)&&!!await cache.match(new URL('quiz.js?v=97',location.href).href)&&!!await cache.match(new URL('analysis.js?v=88',location.href).href)&&!!await cache.match(new URL('storage.js?v=89',location.href).href)&&!!await cache.match(new URL('sharing.js?v=90',location.href).href)&&!!await cache.match(new URL('app.js?v=103',location.href).href)&&!!await cache.match(new URL('index.html',location.href).href)});
                 assert.equal(cached,true);
                 const before=await offlinePage.locator('.home-actions button').first().evaluate(e=>getComputedStyle(e).backgroundColor);
                 failPage=true;
