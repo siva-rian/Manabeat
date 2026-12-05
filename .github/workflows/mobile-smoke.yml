@@ -217,7 +217,19 @@ jobs:
               assert.equal(await page.locator('#count').innerText(),'1件の教材');
               assert.equal(await page.locator('#manualCreate').isEnabled(),true);
               await noOverflow();
-              await page.evaluate(()=>{materials.length=0;draft='';sessionStorage.removeItem('manabeatExtraRequest');home()});
+              const requestTab=await context.newPage();
+              await requestTab.goto(origin+'/#import-questions');
+              await requestTab.getByRole('heading',{name:'問題を取り込む',exact:true}).waitFor();
+              await requestTab.locator('#backToAI').click();
+              assert.equal(await requestTab.locator('#extraRequest').inputValue(),'赤字中心');
+              assert.match(await requestTab.locator('#promptPreview').inputValue(),/赤字中心/);
+              await requestTab.locator('#extraRequest').fill('');
+              await requestTab.reload();
+              await requestTab.evaluate(()=>material(false));
+              assert.equal(await requestTab.locator('#extraRequest').inputValue(),'');
+              await requestTab.close();
+              await page.evaluate(()=>{materials.length=0;draft='';sessionStorage.removeItem('manabeatExtraRequest');localStorage.removeItem('manabeatExtraRequestDraft');home()});
+
               console.log(device+': step back preserves draft, request and materials PASS');
               console.log(device+': AI return link same-tab and fresh navigation PASS');
               await startOne(math);
@@ -683,7 +695,7 @@ jobs:
                 await offlinePage.addInitScript(seed=>{if(!localStorage.getItem('manabeat')){localStorage.setItem('manabeat',JSON.stringify(seed));localStorage.setItem('manabeatSharingLogin','T'.repeat(43))}},seed);
                 await offlinePage.goto(origin);
                 await offlinePage.waitForFunction(()=>!!navigator.serviceWorker.controller);
-                const cached=await offlinePage.evaluate(async()=>{const cache=await caches.open('manabeat-offline-v20');return !!await cache.match(new URL('style.css?v=104',location.href).href)&&!!await cache.match(new URL('quiz.js?v=97',location.href).href)&&!!await cache.match(new URL('analysis.js?v=88',location.href).href)&&!!await cache.match(new URL('storage.js?v=89',location.href).href)&&!!await cache.match(new URL('sharing.js?v=90',location.href).href)&&!!await cache.match(new URL('app.js?v=104',location.href).href)&&!!await cache.match(new URL('index.html',location.href).href)});
+                const cached=await offlinePage.evaluate(async()=>{const cache=await caches.open('manabeat-offline-v21');return !!await cache.match(new URL('style.css?v=104',location.href).href)&&!!await cache.match(new URL('quiz.js?v=97',location.href).href)&&!!await cache.match(new URL('analysis.js?v=88',location.href).href)&&!!await cache.match(new URL('storage.js?v=89',location.href).href)&&!!await cache.match(new URL('sharing.js?v=105',location.href).href)&&!!await cache.match(new URL('app.js?v=105',location.href).href)&&!!await cache.match(new URL('index.html',location.href).href)});
                 assert.equal(cached,true);
                 const before=await offlinePage.locator('.home-actions button').first().evaluate(e=>getComputedStyle(e).backgroundColor);
                 failPage=true;
