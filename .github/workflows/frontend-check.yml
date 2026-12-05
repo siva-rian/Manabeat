@@ -69,8 +69,13 @@ jobs:
           assert.equal(grade('10N','11N','理科'),false);
           assert.equal(grade('co2','CO2','理科','choice',true),true);
           assert.equal(grade('',' ','理科'),false);
-          assert.equal(grade('apple','Apple','英語'),false);
-          assert.equal(grade('a pple','apple','英語'),false);
+          assert.equal(grade('apple','Apple','英語'),true);
+          assert.equal(grade('a pple','apple','英語'),true);
+          assert.equal(grade('Yes I do','Yes, I do','英語'),true);
+          assert.equal(grade('1人','一人','英語'),true);
+          assert.equal(grade('1','一','英語'),true);
+          assert.equal(grade('appl','apple','英語'),false);
+          assert.equal(grade('12','1,2','英語'),false);
           assert.equal(grade('東 京','東京','国語','handwriting'),false);
           assert.equal(grade('〇','○','社会'),true);
           assert.equal(grade('✕','×','数学'),true);
