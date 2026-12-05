@@ -166,6 +166,8 @@ jobs:
               await page.locator('#externalGenerate').click();
               await page.waitForFunction(()=>!!window.smokeShare);
               assert.match((await page.evaluate(()=>window.smokeShare)).text,/平方根/);
+              assert.match((await page.evaluate(()=>window.smokeShare)).text,/ファイルやダウンロードリンクは作成しないでください/);
+              assert.doesNotMatch((await page.evaluate(()=>window.smokeShare)).text,/manabeat_questions\.json|ダウンロード可能なJSONファイルとして作成/);
               assert.ok((await page.evaluate(()=>window.smokeShare)).text.includes('[マナビートに戻る（問題を取り込む）]('+origin+'/#import-questions)'));
               await page.evaluate(()=>window.smokeReleaseCopy());
               await page.getByText(/指示文はコピー済みです/).waitFor();
@@ -516,7 +518,7 @@ jobs:
               assert.equal(await page.locator('#manualCreate').isEnabled(),false);
               await page.evaluate(()=>Object.defineProperty(navigator,'clipboard',{configurable:true,value:{readText:async()=>{throw Error('denied')}}}));
               await page.locator('#pasteResult').click();
-              await page.getByText('入力欄に問題データを直接貼り付けてください。',{exact:true}).waitFor();
+              await page.getByText(/自動貼り付けができませんでした/).waitFor();
               await page.locator('#source').fill(JSON.stringify([{q:'酸素の化学式は？',a:'O2',subject:'理科',mode:'written'}]));
               await page.locator('#filePreview').getByText('酸素の化学式は？ → O2',{exact:true}).waitFor();
               assert.equal(await page.evaluate(()=>state.history.length),beforeImport);
@@ -636,7 +638,7 @@ jobs:
                 await offlinePage.addInitScript(seed=>{if(!localStorage.getItem('manabeat')){localStorage.setItem('manabeat',JSON.stringify(seed));localStorage.setItem('manabeatSharingLogin','T'.repeat(43))}},seed);
                 await offlinePage.goto(origin);
                 await offlinePage.waitForFunction(()=>!!navigator.serviceWorker.controller);
-                const cached=await offlinePage.evaluate(async()=>{const cache=await caches.open('manabeat-offline-v15');return !!await cache.match(new URL('style.css?v=96',location.href).href)&&!!await cache.match(new URL('quiz.js?v=97',location.href).href)&&!!await cache.match(new URL('analysis.js?v=88',location.href).href)&&!!await cache.match(new URL('storage.js?v=89',location.href).href)&&!!await cache.match(new URL('sharing.js?v=90',location.href).href)&&!!await cache.match(new URL('app.js?v=99',location.href).href)&&!!await cache.match(new URL('index.html',location.href).href)});
+                const cached=await offlinePage.evaluate(async()=>{const cache=await caches.open('manabeat-offline-v16');return !!await cache.match(new URL('style.css?v=96',location.href).href)&&!!await cache.match(new URL('quiz.js?v=97',location.href).href)&&!!await cache.match(new URL('analysis.js?v=88',location.href).href)&&!!await cache.match(new URL('storage.js?v=89',location.href).href)&&!!await cache.match(new URL('sharing.js?v=90',location.href).href)&&!!await cache.match(new URL('app.js?v=100',location.href).href)&&!!await cache.match(new URL('index.html',location.href).href)});
                 assert.equal(cached,true);
                 const before=await offlinePage.locator('.home-actions button').first().evaluate(e=>getComputedStyle(e).backgroundColor);
                 failPage=true;
