@@ -513,6 +513,18 @@ jobs:
               await page.locator('#source').fill(JSON.stringify({questions:[{question:'1+2は？',answer:3,subject:'数学',mode:'written'}]}));
               await page.locator('#filePreview').getByText('1+2は？ → 3',{exact:true}).waitFor();
               assert.equal(await page.locator('#manualCreate').isEnabled(),true);
+              assert.equal(await page.evaluate(()=>document.querySelector('#manualAppend').compareDocumentPosition(document.querySelector('#chooseJson'))&Node.DOCUMENT_POSITION_FOLLOWING),4);
+              await page.locator('#source').fill(JSON.stringify([{q:'尾張は現在の愛知県のどちら側にあたるか。',a:'西部',mode:'choice',options:['東部','西部'],subject:'社会'}]));
+              await page.getByText(/選択肢が不完全な1問は記述式/).waitFor();
+              assert.equal(await page.locator('#manualCreate').isEnabled(),true);
+              await page.evaluate(()=>document.querySelector('#questionJson').dispatchEvent(new Event('cancel')));
+              assert.equal(await page.locator('#manualCreate').isEnabled(),true);
+              await page.getByText(/選択肢が不完全な1問は記述式/).waitFor();
+              await page.evaluate(()=>Object.defineProperty(navigator,'clipboard',{configurable:true,value:{readText:async()=>JSON.stringify([{q:'尾張は現在の愛知県のどちら側にあたるか。',a:'西部',mode:'choice',options:['東部','西部'],subject:'社会'}])}}));
+              await page.locator('#pasteResult').click();
+              await page.getByText(/選択肢が不完全な1問は記述式/).waitFor();
+              assert.equal(JSON.parse(await page.locator('#source').inputValue())[0].mode,'written');
+              assert.equal(await page.locator('#manualCreate').isEnabled(),true);
               await page.locator('#source').fill('[{"q":"未完成"');
               assert.equal(await page.locator('#filePreview').isVisible(),false);
               assert.equal(await page.locator('#manualCreate').isEnabled(),false);
@@ -638,7 +650,7 @@ jobs:
                 await offlinePage.addInitScript(seed=>{if(!localStorage.getItem('manabeat')){localStorage.setItem('manabeat',JSON.stringify(seed));localStorage.setItem('manabeatSharingLogin','T'.repeat(43))}},seed);
                 await offlinePage.goto(origin);
                 await offlinePage.waitForFunction(()=>!!navigator.serviceWorker.controller);
-                const cached=await offlinePage.evaluate(async()=>{const cache=await caches.open('manabeat-offline-v16');return !!await cache.match(new URL('style.css?v=96',location.href).href)&&!!await cache.match(new URL('quiz.js?v=97',location.href).href)&&!!await cache.match(new URL('analysis.js?v=88',location.href).href)&&!!await cache.match(new URL('storage.js?v=89',location.href).href)&&!!await cache.match(new URL('sharing.js?v=90',location.href).href)&&!!await cache.match(new URL('app.js?v=100',location.href).href)&&!!await cache.match(new URL('index.html',location.href).href)});
+                const cached=await offlinePage.evaluate(async()=>{const cache=await caches.open('manabeat-offline-v17');return !!await cache.match(new URL('style.css?v=96',location.href).href)&&!!await cache.match(new URL('quiz.js?v=97',location.href).href)&&!!await cache.match(new URL('analysis.js?v=88',location.href).href)&&!!await cache.match(new URL('storage.js?v=89',location.href).href)&&!!await cache.match(new URL('sharing.js?v=90',location.href).href)&&!!await cache.match(new URL('app.js?v=101',location.href).href)&&!!await cache.match(new URL('index.html',location.href).href)});
                 assert.equal(cached,true);
                 const before=await offlinePage.locator('.home-actions button').first().evaluate(e=>getComputedStyle(e).backgroundColor);
                 failPage=true;
