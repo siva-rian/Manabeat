@@ -85,3 +85,9 @@ summary{line-height:1.5}
 #importPanel #filePreview details{margin:8px 0}
 #importPanel #filePreview summary{display:list-item;padding:10px 0;line-height:1.4;font-size:14px}
 #importPanel #filePreview p{margin:6px 0;font-size:14px}
+
+/* Step-local back navigation retains the current creation form. */
+.creation-step-heading{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px;scroll-margin-top:72px}
+.creation-step-heading h3{flex:1;min-width:0;margin:0;font-size:clamp(15px,4.2vw,18px);scroll-margin-top:76px}
+.creation-step-heading .creation-step-back{width:auto;flex:none;min-height:44px;padding:8px 10px;margin:0;font-size:13px;white-space:nowrap}
+#materialHeading{scroll-margin-top:76px}
