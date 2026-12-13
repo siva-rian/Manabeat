@@ -209,7 +209,7 @@ jobs:
           assert.equal(c.hwParseQuantity('P.12〜30').total,19);
           assert.equal(c.hwParseQuantity('２０問').unit,'問');
           assert.throws(()=>c.hwParseQuantity('P.30〜12'));
-          p.tasks[0].log={};p.limit=20;
+          p.tasks[0].log={};p.limit=15;
           assert.equal(c.hwSchedule(p,'2026-12-25').bufferUsed,true);
           assert.equal(sum(c.hwSchedule(p,'2026-12-25')),20);
           JS
