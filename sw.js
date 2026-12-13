@@ -1,14 +1,15 @@
-const CACHE='manabeat-offline-v22';
+const CACHE='manabeat-offline-v24';
 const ROOT=new URL('./',self.location.href).href;
 const PAGE=new URL('index.html',ROOT).href;
 const STYLE=new URL('style.css?v=104',ROOT).href;
-const SCRIPT=new URL('app.js?v=106',ROOT).href;
+const SCRIPT=new URL('app.js?v=107',ROOT).href;
 const QUIZ=new URL('quiz.js?v=97',ROOT).href;
 const ANALYSIS=new URL('analysis.js?v=88',ROOT).href;
-const STORAGE=new URL('storage.js?v=89',ROOT).href;
+const HOMEWORK=new URL('homework.js?v=2',ROOT).href;
+const STORAGE=new URL('storage.js?v=90',ROOT).href;
 const SHARING=new URL('sharing.js?v=105',ROOT).href;
-const ASSETS=[STYLE,QUIZ,ANALYSIS,STORAGE,SHARING,SCRIPT];
-const MARKERS=['href="./style.css?v=104"','src="./quiz.js?v=97"','src="./analysis.js?v=88"','src="./storage.js?v=89"','src="./sharing.js?v=105"','src="./app.js?v=106"'];
+const ASSETS=[STYLE,QUIZ,ANALYSIS,HOMEWORK,STORAGE,SHARING,SCRIPT];
+const MARKERS=['href="./style.css?v=104"','src="./quiz.js?v=97"','src="./analysis.js?v=88"','src="./homework.js?v=2"','src="./storage.js?v=90"','src="./sharing.js?v=105"','src="./app.js?v=107"'];
 const completePage=async response=>{const html=await response.clone().text();return MARKERS.every(marker=>html.includes(marker))};
 self.addEventListener('install',event=>event.waitUntil((async()=>{
   const [page,...assets]=await Promise.all([PAGE,...ASSETS].map(url=>fetch(new Request(url,{cache:'reload'}))));
