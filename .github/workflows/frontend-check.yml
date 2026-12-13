@@ -8,6 +8,7 @@ on:
       - quiz.js
       - analysis.js
       - storage.js
+      - homework.js
       - sharing.js
       - sw.js
       - .github/workflows/frontend-check.yml
@@ -29,6 +30,7 @@ jobs:
           node --check quiz.js
           node --check analysis.js
           node --check storage.js
+          node --check homework.js
           node --check sharing.js
           node --check sw.js
           node --input-type=module <<'JS'
@@ -36,22 +38,24 @@ jobs:
           import {readFileSync,statSync} from 'node:fs';
           const html=readFileSync('index.html','utf8');
           assert(html.includes('href="./style.css?v=104"'));
-          assert(html.includes('src="./app.js?v=106"'));
+          assert(html.includes('src="./app.js?v=107"'));
           assert(html.includes('src="./quiz.js?v=97"'));
           assert(html.includes('src="./analysis.js?v=88"'));
           assert(html.indexOf('src="./quiz.js?v=97"')<html.indexOf('src="./analysis.js?v=88"'));
-          assert(html.includes('src="./storage.js?v=89"'));
-          assert(html.indexOf('src="./analysis.js?v=88"')<html.indexOf('src="./storage.js?v=89"'));
+          assert(html.includes('src="./storage.js?v=90"'));
+          assert(html.indexOf('src="./analysis.js?v=88"')<html.indexOf('src="./storage.js?v=90"'));
           assert(html.includes('src="./sharing.js?v=105"'));
-          assert(html.indexOf('src="./storage.js?v=89"')<html.indexOf('src="./sharing.js?v=105"'));
-          assert(html.indexOf('src="./sharing.js?v=105"')<html.indexOf('src="./app.js?v=106"'));
+          assert(html.indexOf('src="./storage.js?v=90"')<html.indexOf('src="./sharing.js?v=105"'));
+          assert(html.indexOf('src="./sharing.js?v=105"')<html.indexOf('src="./app.js?v=107"'));
           assert(statSync('style.css').size>0);
           assert(statSync('app.js').size>0);
           assert(statSync('quiz.js').size>0);
           assert(statSync('analysis.js').size>0);
           assert(statSync('storage.js').size>0);
+          assert(statSync('homework.js').size>0);
+          assert(html.indexOf('src="./homework.js?v=1"')<html.indexOf('src="./storage.js?v=90"'));
           assert(statSync('sharing.js').size>0);
-          assert.equal([...html.matchAll(/<script\b[^>]*>/gi)].length,5);
+          assert.equal([...html.matchAll(/<script\b[^>]*>/gi)].length,6);
           JS
       - name: Check subject-specific answer grading
         run: |
@@ -124,7 +128,7 @@ jobs:
           import {readFileSync} from 'node:fs';
           import {createContext,runInContext} from 'node:vm';
           import assert from 'node:assert/strict';
-          const source=['quiz.js','analysis.js','storage.js'].map(f=>readFileSync(f,'utf8')).join('\n');
+          const source=['quiz.js','analysis.js','homework.js','storage.js'].map(f=>readFileSync(f,'utf8')).join('\n');
           const q={q:'水の化学式',a:'H2O',subject:'理科',unit:'化学式',mode:'written'};
           const entry={id:'legacy',title:'理科',created:'2026-12-02T00:00:00.000Z',subject:'理科',unit:'化学式',questions:[q]};
           const original={xp:40,total:3,hits:2,history:[entry],favorites:[entry],wrong:[q],lastQuestions:[q],stats:{},daily:{},nickname:'テスト用',comparisonEnabled:true,adminNicknameConsent:true};
@@ -182,4 +186,24 @@ jobs:
           c.state.comparisonEnabled=true;c.score=2;
           assert.equal(c.rankingScoreCandidate(),null);
           assert.equal(c.savedSharingToken(),'');
+          JS
+
+      - name: Check homework scheduling
+        run: |
+          node --input-type=module <<'JS'
+          import assert from 'node:assert/strict';
+          import {readFileSync} from 'node:fs';
+          import {runInNewContext} from 'node:vm';
+          const c={}; runInNewContext(readFileSync('homework.js','utf8'),c);
+          const p={"id":"p","name":"冬休み","start":"2026-12-25","end":"2027-01-01","buffer":1,"limit":60,"off":["2026-12-26"],"tasks":[{"id":"t","subject":"数学","title":"問題集","due":"2027-01-01","minutes":5,"total":20,"first":12,"unit":"ページ","steps":[],"log":{}}]};
+          const sum=s=>Object.values(s.rows).flat().reduce((n,r)=>n+r.n,0);
+          assert.equal(sum(c.hwSchedule(p,'2026-12-25')),20);
+          assert.equal(c.hwSchedule(p,'2026-12-25').rows['2026-12-26'],undefined);
+          assert.equal(c.hwSchedule(p,'2026-12-25').rows['2026-12-31'],undefined);
+          p.tasks[0].log={'2026-12-25':2};
+          assert.equal(sum(c.hwSchedule(p,'2026-12-27')),18);
+          p.tasks[0].log['2026-12-27']=3;
+          assert.equal(sum(c.hwSchedule(p,'2026-12-27')),15);
+          assert.equal(c.hwSchedule(p,'2027-01-01').blocked.length,1);
+          assert.equal(c.hwDate('2027-02-29'),false);
           JS

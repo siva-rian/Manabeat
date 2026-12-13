@@ -9,6 +9,7 @@ on:
       - quiz.js
       - analysis.js
       - storage.js
+      - homework.js
       - sharing.js
       - .github/workflows/mobile-smoke.yml
   workflow_dispatch:
@@ -34,7 +35,7 @@ jobs:
           import assert from 'node:assert/strict';
           import {createServer} from 'node:http';
           import {readFileSync} from 'node:fs';
-          const html=readFileSync('index.html'),sw=readFileSync('sw.js'),css=readFileSync('style.css'),appJs=readFileSync('app.js'),quizJs=readFileSync('quiz.js'),analysisJs=readFileSync('analysis.js'),storageJs=readFileSync('storage.js'),sharingJs=readFileSync('sharing.js');
+          const html=readFileSync('index.html'),sw=readFileSync('sw.js'),css=readFileSync('style.css'),appJs=readFileSync('app.js'),quizJs=readFileSync('quiz.js'),analysisJs=readFileSync('analysis.js'),homeworkJs=readFileSync('homework.js'),storageJs=readFileSync('storage.js'),sharingJs=readFileSync('sharing.js');
           let failPage=false;
           const server=createServer((req,res)=>{
             const path=new URL(req.url,'http://localhost').pathname;
@@ -44,6 +45,7 @@ jobs:
             else if(path==='/app.js'){res.setHeader('Content-Type','application/javascript; charset=utf-8');res.end(appJs)}
             else if(path==='/quiz.js'){res.setHeader('Content-Type','application/javascript; charset=utf-8');res.end(quizJs)}
             else if(path==='/analysis.js'){res.setHeader('Content-Type','application/javascript; charset=utf-8');res.end(analysisJs)}
+            else if(path==='/homework.js'){res.setHeader('Content-Type','application/javascript; charset=utf-8');res.end(homeworkJs)}
             else if(path==='/storage.js'){res.setHeader('Content-Type','application/javascript; charset=utf-8');res.end(storageJs)}
             else if(path==='/sharing.js'){res.setHeader('Content-Type','application/javascript; charset=utf-8');res.end(sharingJs)}
             else {res.statusCode=404;res.end()}
@@ -699,7 +701,7 @@ jobs:
                 await offlinePage.addInitScript(seed=>{if(!localStorage.getItem('manabeat')){localStorage.setItem('manabeat',JSON.stringify(seed));localStorage.setItem('manabeatSharingLogin','T'.repeat(43))}},seed);
                 await offlinePage.goto(origin);
                 await offlinePage.waitForFunction(()=>!!navigator.serviceWorker.controller);
-                const cached=await offlinePage.evaluate(async()=>{const cache=await caches.open('manabeat-offline-v22');return !!await cache.match(new URL('style.css?v=104',location.href).href)&&!!await cache.match(new URL('quiz.js?v=97',location.href).href)&&!!await cache.match(new URL('analysis.js?v=88',location.href).href)&&!!await cache.match(new URL('storage.js?v=89',location.href).href)&&!!await cache.match(new URL('sharing.js?v=105',location.href).href)&&!!await cache.match(new URL('app.js?v=106',location.href).href)&&!!await cache.match(new URL('index.html',location.href).href)});
+                const cached=await offlinePage.evaluate(async()=>{const cache=await caches.open('manabeat-offline-v23');return !!await cache.match(new URL('style.css?v=104',location.href).href)&&!!await cache.match(new URL('quiz.js?v=97',location.href).href)&&!!await cache.match(new URL('analysis.js?v=88',location.href).href)&&!!await cache.match(new URL('homework.js?v=1',location.href).href)&&!!await cache.match(new URL('storage.js?v=90',location.href).href)&&!!await cache.match(new URL('sharing.js?v=105',location.href).href)&&!!await cache.match(new URL('app.js?v=107',location.href).href)&&!!await cache.match(new URL('index.html',location.href).href)});
                 assert.equal(cached,true);
                 const before=await offlinePage.locator('.home-actions button').first().evaluate(e=>getComputedStyle(e).backgroundColor);
                 failPage=true;
