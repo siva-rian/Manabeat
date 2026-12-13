@@ -126,7 +126,7 @@ jobs:
               await page.getByRole('button',{name:'保存して計画を作る',exact:true}).click();
               await page.getByRole('heading',{name:'今日の宿題',exact:true}).waitFor();
               await page.getByRole('button',{name:'文字で登録',exact:true}).click();
-              await page.getByLabel('教科',{exact:true}).fill('数学');
+              await page.getByLabel('カテゴリ（自由入力）',{exact:true}).fill('数学1');
               await page.getByLabel('宿題名',{exact:true}).fill('問題集');
               await page.getByLabel('ページ範囲・分量をまとめて入力（任意）',{exact:true}).fill('P.12〜31');
               await page.getByRole('button',{name:'分量に反映',exact:true}).click();
@@ -141,6 +141,18 @@ jobs:
               await page.getByRole('button',{name:'今日をお休みにする',exact:true}).click();
               assert.equal(await page.getByRole('button',{name:'完了',exact:true}).count(),0);
               assert.ok(await page.evaluate(()=>hwGet(hwData().active).off.includes(hwToday())));
+              await page.getByRole('button',{name:'＋ このカテゴリに宿題を追加',exact:true}).click();
+              assert.equal(await page.getByLabel('カテゴリ（自由入力）',{exact:true}).inputValue(),'数学1');
+              await page.getByLabel('宿題名',{exact:true}).fill('プリント');
+              await page.getByRole('button',{name:'登録して予定を作る',exact:true}).click();
+              await page.locator('.homework-category').waitFor();
+              assert.equal(await page.locator('.homework-category').count(),1);
+              await page.getByRole('button',{name:'文字で登録',exact:true}).click();
+              await page.getByLabel('カテゴリ（自由入力）',{exact:true}).fill('数学2');
+              await page.getByLabel('宿題名',{exact:true}).fill('問題集');
+              await page.getByRole('button',{name:'登録して予定を作る',exact:true}).click();
+              await page.locator('.homework-category').nth(1).waitFor();
+              assert.equal(await page.locator('.homework-category').count(),2);
               await noOverflow();
               await page.getByRole('button',{name:'写真から登録',exact:true}).click();
               await page.getByRole('heading',{name:'写真から宿題を登録',exact:true}).waitFor();
@@ -733,7 +745,7 @@ jobs:
                 await offlinePage.addInitScript(seed=>{if(!localStorage.getItem('manabeat')){localStorage.setItem('manabeat',JSON.stringify(seed));localStorage.setItem('manabeatSharingLogin','T'.repeat(43))}},seed);
                 await offlinePage.goto(origin);
                 await offlinePage.waitForFunction(()=>!!navigator.serviceWorker.controller);
-                const cached=await offlinePage.evaluate(async()=>{const cache=await caches.open('manabeat-offline-v24');return !!await cache.match(new URL('style.css?v=104',location.href).href)&&!!await cache.match(new URL('quiz.js?v=97',location.href).href)&&!!await cache.match(new URL('analysis.js?v=88',location.href).href)&&!!await cache.match(new URL('homework.js?v=2',location.href).href)&&!!await cache.match(new URL('storage.js?v=90',location.href).href)&&!!await cache.match(new URL('sharing.js?v=105',location.href).href)&&!!await cache.match(new URL('app.js?v=107',location.href).href)&&!!await cache.match(new URL('index.html',location.href).href)});
+                const cached=await offlinePage.evaluate(async()=>{const cache=await caches.open('manabeat-offline-v25');return !!await cache.match(new URL('style.css?v=104',location.href).href)&&!!await cache.match(new URL('quiz.js?v=97',location.href).href)&&!!await cache.match(new URL('analysis.js?v=88',location.href).href)&&!!await cache.match(new URL('homework.js?v=3',location.href).href)&&!!await cache.match(new URL('storage.js?v=90',location.href).href)&&!!await cache.match(new URL('sharing.js?v=105',location.href).href)&&!!await cache.match(new URL('app.js?v=107',location.href).href)&&!!await cache.match(new URL('index.html',location.href).href)});
                 assert.equal(cached,true);
                 const before=await offlinePage.locator('.home-actions button').first().evaluate(e=>getComputedStyle(e).backgroundColor);
                 failPage=true;
