@@ -118,6 +118,32 @@ jobs:
               await rec.locator('summary').click();
               assert.equal(await rec.locator('section').count(),1);
               console.log(device+': deferred recommendations and unchanged saves PASS');
+
+              // Holiday homework: create plan, register pages, record and undo progress, skip a day.
+              await page.getByRole('button',{name:'宿題プランナー',exact:true}).click();
+              await page.getByRole('button',{name:'＋ 長期休みの計画を作る',exact:true}).click();
+              await page.getByLabel('計画名').fill('動作確認');
+              await page.getByRole('button',{name:'保存して計画を作る',exact:true}).click();
+              await page.getByRole('heading',{name:'今日の宿題',exact:true}).waitFor();
+              await page.getByRole('button',{name:'文字で登録',exact:true}).click();
+              await page.getByLabel('教科',{exact:true}).fill('数学');
+              await page.getByLabel('宿題名',{exact:true}).fill('問題集');
+              await page.getByLabel('分量',{exact:true}).fill('20');
+              await page.getByRole('button',{name:'登録して予定を作る',exact:true}).click();
+              await page.getByRole('button',{name:'完了',exact:true}).click();
+              assert.ok(await page.evaluate(()=>hwDone(hwGet(hwData().active).tasks[0])>0));
+              await page.getByRole('button',{name:'今日をお休みにする',exact:true}).click();
+              assert.equal(await page.getByRole('button',{name:'完了',exact:true}).count(),0);
+              assert.ok(await page.evaluate(()=>hwGet(hwData().active).off.includes(hwToday())));
+              await noOverflow();
+              await page.getByRole('button',{name:'写真から登録',exact:true}).click();
+              await page.getByRole('heading',{name:'写真から宿題を登録',exact:true}).waitFor();
+              await page.getByRole('button',{name:'キャンセル',exact:true}).click();
+              await page.getByRole('heading',{name:'今日の宿題',exact:true}).waitFor();
+              await page.evaluate(()=>{delete state.homework;if(!save())throw Error('homework test cleanup')});
+              await page.locator('#navHome').click();
+              await page.getByRole('button',{name:'宿題プランナー',exact:true}).waitFor();
+              console.log(device+': homework registration, progress and rest day PASS');
               const tutorialBefore=await page.evaluate(()=>localStorage.getItem('manabeat'));
               await page.evaluate(()=>settings());
               await page.getByRole('button',{name:'使い方（約1分）　›',exact:true}).click();
