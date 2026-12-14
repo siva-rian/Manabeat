@@ -53,7 +53,7 @@ jobs:
           assert(statSync('analysis.js').size>0);
           assert(statSync('storage.js').size>0);
           assert(statSync('homework.js').size>0);
-          assert(html.indexOf('src="./homework.js?v=3"')<html.indexOf('src="./storage.js?v=90"'));
+          assert(html.indexOf('src="./homework.js?v=4"')<html.indexOf('src="./storage.js?v=90"'));
           assert(statSync('sharing.js').size>0);
           assert.equal([...html.matchAll(/<script\b[^>]*>/gi)].length,6);
           JS
@@ -205,6 +205,15 @@ jobs:
           p.tasks[0].log['2026-12-27']=3;
           assert.equal(sum(c.hwSchedule(p,'2026-12-27')),15);
           assert.equal(c.hwSchedule(p,'2027-01-01').blocked.length,1);
+          const shared=c.hwValidate({plans:[{...p,tasks:[{...p.tasks[0],due:'2026-12-28',log:{},off:['2026-12-27']},{...p.tasks[0],id:'t2',log:{},off:[]}]}],active:p.id}).plans[0];
+          assert.equal(shared.tasks[0].due,shared.end);
+          const scheduled=c.hwSchedule(shared,'2026-12-25',true);
+          assert.ok(!scheduled.rows['2026-12-27'].some(r=>r.id==='t'));
+          assert.ok(scheduled.rows['2026-12-27'].some(r=>r.id==='t2'));
+          assert.equal(sum(scheduled),40);
+          const imported=c.hwImport(JSON.stringify([{subject:'英語',title:'単語',due:'2026-12-28',minutes:1,total:5,first:1,unit:'問',steps:[]}]),shared);
+          assert.equal(imported[0].due,shared.end);
+          assert.equal(imported[0].off.length,0);
           assert.equal(c.hwDate('2027-02-29'),false);
           assert.equal(c.hwParseQuantity('P.12〜30').total,19);
           assert.equal(c.hwParseQuantity('２０問').unit,'問');
